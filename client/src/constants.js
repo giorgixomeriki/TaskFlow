@@ -1,5 +1,10 @@
 export const TOKEN_KEY = 'taskflow_token';
 
+// English Coach access token is short-lived (15 min) and re-obtained from the
+// httpOnly refresh cookie on load — this is only a cache to avoid a network
+// round-trip before the first request. See EnglishAuthContext.
+export const EN_TOKEN_KEY = 'english_coach_token';
+
 export const TASK_STATUS = {
   TODO:        'TODO',
   IN_PROGRESS: 'IN_PROGRESS',

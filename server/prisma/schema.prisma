@@ -35,6 +35,16 @@ model User {
   workouts        Workout[]
   workoutSessions WorkoutSession[]
   bodyStats       BodyStat[]
+
+  cognitiveProfile        CognitiveProfile?
+  dailyCognitiveMetrics   DailyCognitiveMetrics[]
+  deepWorkSessions        DeepWorkSession[]
+  qaThinkingLogs          QaThinkingLog[]
+  startupDecisionLogs     StartupDecisionLog[]
+  workingMemorySessions   WorkingMemorySession[]
+  dailyRoutines           DailyRoutine[]
+  cognitiveModuleTasks    CognitiveModuleTask[]
+  cognitiveProgressPhase  CognitiveProgressPhase?
 }
 
 model Task {
@@ -298,6 +308,120 @@ model BodyStat {
   arms      Float?
   waist     Float?
   createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ── Cognitive Performance OS ───────────────────────────
+
+model CognitiveProfile {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  mode      String   @default("qa") // qa | developer | founder | student
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model DailyCognitiveMetrics {
+  id               String   @id @default(uuid())
+  userId           String
+  date             DateTime
+  deepWorkMinutes  Int      @default(0)
+  mathProblems     Int      @default(0)
+  chessPuzzles     Int      @default(0)
+  readingPages     Int      @default(0)
+  startupDecisions Int      @default(0)
+  energyLevel      Int      @default(5)
+  source           String
+  createdAt        DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
+
+model DeepWorkSession {
+  id        String   @id @default(uuid())
+  userId    String
+  duration  Int // minutes: 25 | 45 | 90
+  completed Boolean  @default(false)
+  date      DateTime @default(now())
+  source    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model QaThinkingLog {
+  id        String   @id @default(uuid())
+  userId    String
+  question  String
+  answer    String
+  source    String // trainer_generated | manual
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model StartupDecisionLog {
+  id        String   @id @default(uuid())
+  userId    String
+  scenario  String
+  decision  String
+  source    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model WorkingMemorySession {
+  id              String   @id @default(uuid())
+  userId          String
+  exerciseType    String
+  score           Int      @default(0)
+  accuracy        Float?   // used by typing_speed (0–100 %)
+  durationSeconds Int?     // optional session length in seconds
+  source          String
+  createdAt       DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model DailyRoutine {
+  id          String   @id @default(uuid())
+  userId      String
+  date        DateTime
+  routineJSON String
+  source      String // auto_routine | manual
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
+
+model CognitiveModuleTask {
+  id               String   @id @default(uuid())
+  userId           String
+  title            String
+  description      String?
+  moduleType       String // fluid | crystallized | executive
+  difficulty       String   @default("medium")
+  estimatedMinutes Int      @default(25)
+  completed        Boolean  @default(false)
+  source           String
+  createdAt        DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model CognitiveProgressPhase {
+  id           String   @id @default(uuid())
+  userId       String   @unique
+  currentPhase String // working_memory | deep_work | decision_speed | mental_models
+  startedAt    DateTime @default(now())
+  source       String
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

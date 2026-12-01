@@ -14,6 +14,31 @@ import ProtectedRoute   from './router/ProtectedRoute';
 import GuestRoute       from './router/GuestRoute';
 import LoadingSpinner   from './components/LoadingSpinner';
 import { useAuth }      from './context/AuthContext';
+import CognitiveProvider       from './providers/CognitiveProvider';
+import CognitiveDashboard      from './pages/CognitiveDashboard';
+import ModulesPage             from './pages/ModulesPage';
+import TodayRoutinePage        from './pages/TodayRoutinePage';
+import QaTrainerPage           from './pages/QaTrainerPage';
+import StartupDecisionsPage    from './pages/StartupDecisionsPage';
+import MemoryTrainingPage      from './pages/MemoryTrainingPage';
+import WeeklyReviewPage        from './pages/WeeklyReviewPage';
+import MonthlyProgressPage     from './pages/MonthlyProgressPage';
+import LearningPage            from './pages/LearningPage';
+import PracticeSessionPage     from './pages/PracticeSessionPage';
+import LearningProgressPage    from './pages/LearningProgressPage';
+import EnglishVocabularyPage   from './pages/EnglishVocabularyPage';
+import VocabularyMatchingPage  from './pages/VocabularyMatchingPage';
+import EnglishReviewPage       from './pages/EnglishReviewPage';
+import EnglishProgressPage     from './pages/EnglishProgressPage';
+import EnglishTodayPage        from './pages/EnglishTodayPage';
+import DailySessionPage        from './pages/DailySessionPage';
+import GrammarPage             from './pages/GrammarPage';
+import ReadingPage             from './pages/ReadingPage';
+import ListeningPage           from './pages/ListeningPage';
+import WritingPage             from './pages/WritingPage';
+import SpeakingPage            from './pages/SpeakingPage';
+import WeakAreasPage           from './pages/WeakAreasPage';
+import AICoachPage             from './pages/AICoachPage';
 
 export default function App() {
   const { isLoading } = useAuth();
@@ -40,6 +65,42 @@ export default function App() {
         <Route path="/habits"    element={<HabitPage />} />
         <Route path="/gym"       element={<GymPage />} />
         <Route path="/skills"    element={<SkillsPage />} />
+
+        {/* ── Platform: Learning Center / English Coach / AI ── */}
+        <Route path="/learning"                    element={<LearningPage />} />
+        <Route path="/learning/practice/:topicSlug" element={<PracticeSessionPage />} />
+        <Route path="/learning/progress"            element={<LearningProgressPage />} />
+        <Route path="/english"            element={<EnglishTodayPage />} />
+        <Route path="/english/session"    element={<DailySessionPage />} />
+        <Route path="/english/vocabulary" element={<EnglishVocabularyPage />} />
+        <Route path="/english/vocabulary/matching" element={<VocabularyMatchingPage />} />
+        <Route path="/english/vocabulary/:id" element={<EnglishVocabularyPage />} />
+        <Route path="/english/review"     element={<EnglishReviewPage />} />
+        <Route path="/english/grammar"        element={<GrammarPage />} />
+        <Route path="/english/grammar/:slug"  element={<GrammarPage />} />
+        <Route path="/english/reading"        element={<ReadingPage />} />
+        <Route path="/english/reading/:slug"  element={<ReadingPage />} />
+        <Route path="/english/listening"      element={<ListeningPage />} />
+        <Route path="/english/listening/:slug" element={<ListeningPage />} />
+        <Route path="/english/writing"        element={<WritingPage />} />
+        <Route path="/english/writing/:slug"  element={<WritingPage />} />
+        <Route path="/english/speaking"       element={<SpeakingPage />} />
+        <Route path="/english/speaking/:slug" element={<SpeakingPage />} />
+        <Route path="/english/weak-areas" element={<WeakAreasPage />} />
+        <Route path="/english/progress"   element={<EnglishProgressPage />} />
+        <Route path="/ai-coach"           element={<AICoachPage />} />
+
+        {/* ── Cognitive Performance OS — isolated provider ── */}
+        <Route element={<CognitiveProvider />}>
+          <Route path="/dashboard/cognitive"      element={<CognitiveDashboard />} />
+          <Route path="/modules"                  element={<ModulesPage />} />
+          <Route path="/routine/today"            element={<TodayRoutinePage />} />
+          <Route path="/training/qa"              element={<QaTrainerPage />} />
+          <Route path="/training/startup-decisions" element={<StartupDecisionsPage />} />
+          <Route path="/training/memory"          element={<MemoryTrainingPage />} />
+          <Route path="/review/weekly"            element={<WeeklyReviewPage />} />
+          <Route path="/progress/monthly"         element={<MonthlyProgressPage />} />
+        </Route>
 
         {/* Default redirects */}
         <Route path="/" element={<Navigate to="/dashboard" replace />} />

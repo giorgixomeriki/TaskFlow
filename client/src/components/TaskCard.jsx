@@ -11,6 +11,39 @@ function formatDate(dateStr) {
   });
 }
 
+// Ordered longest/most-specific keyword first so "rest assured" wins over "api".
+const LEARNING_TOPIC_KEYWORDS = [
+  ['rest assured', 'rest-assured'], ['restassured', 'rest-assured'],
+  ['playwright', 'playwright'], ['selenium', 'selenium'],
+  ['api testing', 'api-testing'], ['api automation', 'api-automation'],
+  ['postman', 'postman'], ['sql', 'sql'],
+  ['test design', 'test-design'], ['bug reporting', 'bug-reporting'],
+  ['oauth', 'auth-oauth'], ['authentication', 'auth-oauth'],
+  ['http', 'http-rest'], ['rest', 'http-rest'],
+  ['manual testing', 'manual-testing'], ['automation testing', 'automation-testing'],
+  ['c#', 'csharp'], ['.net', 'dotnet'], ['dotnet', 'dotnet'],
+  ['java', 'java'], ['javascript', 'js-ts'], ['typescript', 'js-ts'],
+  ['oop', 'oop'], ['data structures', 'data-structures'], ['clean architecture', 'clean-architecture'],
+  ['docker', 'docker'], ['kubernetes', 'kubernetes'], ['git', 'git'], ['ci/cd', 'ci-cd'], ['cicd', 'ci-cd'],
+];
+
+function studyLinkFor(title) {
+  if (!title) return null;
+  const lower = title.toLowerCase();
+
+  if (/english|vocab(?:ulary)?\b/.test(lower)) {
+    return { path: '/english/review', label: 'Open English Review' };
+  }
+
+  for (const [keyword, slug] of LEARNING_TOPIC_KEYWORDS) {
+    if (lower.includes(keyword)) {
+      return { path: `/learning/practice/${slug}`, label: 'Open Learning' };
+    }
+  }
+
+  return null;
+}
+
 const STATUS_STRIPE = {
   TODO:        'var(--col-todo)',
   IN_PROGRESS: 'var(--col-progress)',
@@ -80,6 +113,7 @@ export default function TaskCard({
   };
 
   const stripeColor = STATUS_STRIPE[task.status] || 'var(--border)';
+  const studyLink    = studyLinkFor(task.title);
 
   return (
     <div
@@ -227,6 +261,27 @@ export default function TaskCard({
         >
           {task.description}
         </p>
+      )}
+
+      {/* Cross-module deep link — shown when the title suggests a study task */}
+      {studyLink && !overlay && (
+        <button
+          onClick={() => navigate(studyLink.path)}
+          style={{
+            marginLeft:   20,
+            alignSelf:    'flex-start',
+            fontSize:     '0.7rem',
+            fontWeight:   600,
+            color:        '#34d399',
+            background:   'rgba(16,185,129,0.10)',
+            border:       '1px solid rgba(16,185,129,0.25)',
+            borderRadius: 999,
+            padding:      '3px 10px',
+            cursor:       'pointer',
+          }}
+        >
+          {studyLink.label} →
+        </button>
       )}
 
       {/* Footer: deadline + created date */}

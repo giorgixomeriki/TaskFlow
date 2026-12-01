@@ -5,6 +5,7 @@ import TaskModal from '../components/TaskModal';
 import LoadingSpinner from '../components/LoadingSpinner';
 import CoinDisplay from '../components/CoinDisplay';
 import CoinToast from '../components/CoinToast';
+import TodayAcrossPlatform from '../components/TodayAcrossPlatform';
 import {
   getTasks,
   createTask,
@@ -281,6 +282,8 @@ export default function Dashboard() {
             )}
           </div>
         </header>
+
+        <TodayAcrossPlatform />
 
         {/* ── Error banner ── */}
         {error && (

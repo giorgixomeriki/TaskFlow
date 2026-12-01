@@ -38,3 +38,7 @@ server/prisma/*.db
 # Uploaded files (Railway disk is ephemeral — use object storage in production)
 server/uploads/*
 !server/uploads/.gitkeep
+
+# Separate private repositories (never commit into this public repo)
+personal-english-coach/
+SkillArena/

@@ -12,6 +12,10 @@ const focusRoutes      = require('./routes/focus.routes');
 const financeRoutes    = require('./routes/finance.routes');
 const habitRoutes      = require('./routes/habit.routes');
 const gymRoutes        = require('./routes/gym.routes');
+const cognitiveRoutes  = require('./routes/cognitive.routes');
+const routineRoutes    = require('./routes/routine.routes');
+const trainingRoutes   = require('./routes/training.routes');
+const englishRoutes    = require('./routes/english.routes');
 const { errorHandler } = require('./middlewares/error.middleware');
 
 const app = express();
@@ -71,7 +75,11 @@ app.use('/api/skills', skillRoutes);
 app.use('/api/focus',   focusRoutes);
 app.use('/api/finance', financeRoutes);
 app.use('/api/habits',  habitRoutes);
-app.use('/api/gym',     gymRoutes);
+app.use('/api/gym',       gymRoutes);
+app.use('/api/cognitive', cognitiveRoutes);
+app.use('/api/routine',   routineRoutes);
+app.use('/api/training',  trainingRoutes);
+app.use('/api/english',   englishRoutes);
 
 // 404 handler for unknown routes
 app.use((req, res) => {
