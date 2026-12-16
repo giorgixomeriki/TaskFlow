@@ -23,11 +23,14 @@ const build = ({ limit, keyGenerator }) =>
     message: { message: 'Too many attempts. Please wait a few minutes and try again.' },
   });
 
-// Tight per caller+account, with a looser ceiling per account so that spreading
-// guesses over many addresses doesn't help. Only failed attempts count.
+// Only failed attempts count. The per-account cap is the real protection: traffic
+// through the Vercel rewrite arrives from varying Vercel addresses, so the
+// per-caller limit mostly stops attempts sent straight to this server. The cost
+// is that someone could block new logins to one account for 15 minutes; sessions
+// already open are unaffected.
 const loginLimiters = [
   build({ limit: 10, keyGenerator: (req) => `${clientIp(req)}|${accountKey(req)}` }),
-  build({ limit: 100, keyGenerator: (req) => `account|${accountKey(req)}` }),
+  build({ limit: 20, keyGenerator: (req) => `account|${accountKey(req)}` }),
 ];
 
 const registerLimiter = build({ limit: 10, keyGenerator: (req) => `register|${clientIp(req)}` });
