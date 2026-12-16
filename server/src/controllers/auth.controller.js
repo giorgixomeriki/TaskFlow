@@ -4,8 +4,6 @@ const register = async (req, res, next) => {
   try {
     const { name, email, password } = req.body;
 
-    console.log(`[register] raw body — name: "${name}", email: "${email}"`);
-
     if (!name || !email || !password) {
       return res.status(400).json({ message: 'Name, email, and password are required.' });
     }
@@ -36,11 +34,11 @@ const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
       return res.status(400).json({ message: 'Email and password are required.' });
     }
 
-    const data = await authService.login({ email: email.toLowerCase(), password });
+    const data = await authService.login({ email: email.trim().toLowerCase(), password });
     res.status(200).json(data);
   } catch (error) {
     next(error);

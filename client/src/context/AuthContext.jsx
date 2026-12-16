@@ -1,6 +1,9 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
-import { TOKEN_KEY } from '../constants';
+import englishApi from '../services/englishApi';
+import { EN_TOKEN_KEY, TOKEN_KEY } from '../constants';
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const AuthContext = createContext(null);
 
@@ -18,16 +21,21 @@ export function AuthProvider({ children }) {
         return;
       }
 
-      try {
-        const { data } = await api.get('/api/auth/me');
-        setUser(data.user);
-        setIsAuthenticated(true);
-      } catch {
-        // Token invalid or expired — clear it
-        localStorage.removeItem(TOKEN_KEY);
-      } finally {
-        setIsLoading(false);
+      // The free-tier API sleeps when idle and can fail or time out while it
+      // wakes. Only a 401 means the token is bad (the axios interceptor clears
+      // it); anything else is retried, and the token is kept either way.
+      for (let attempt = 1; attempt <= 4; attempt += 1) {
+        try {
+          const { data } = await api.get('/api/auth/me');
+          setUser(data.user);
+          setIsAuthenticated(true);
+          break;
+        } catch (err) {
+          if (err.response?.status === 401 || attempt === 4) break;
+          await wait(attempt * 3000);
+        }
       }
+      setIsLoading(false);
     };
 
     initAuth();
@@ -40,6 +48,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(() => {
+    // English Coach keeps its own refresh cookie. Left behind, it would hand
+    // this person's learning data to whoever logs in next on this browser.
+    englishApi.post('/auth/logout').catch(() => {});
+    localStorage.removeItem(EN_TOKEN_KEY);
     localStorage.removeItem(TOKEN_KEY);
     setUser(null);
     setIsAuthenticated(false);

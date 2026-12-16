@@ -8,7 +8,22 @@
 // the other half of this.
 const PEC_BASE_URL = process.env.ENGLISH_SERVICE_URL || 'http://localhost:5080';
 
-const bootstrapEnglishSession = async () => {
+// Only these TaskFlow accounts may be bridged into the (single, personal)
+// English Coach account. Deny by default: an unset list bridges nobody.
+const allowedTaskflowEmails = () =>
+  (process.env.ENGLISH_ALLOWED_TASKFLOW_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+
+const bootstrapEnglishSession = async (user) => {
+  const callerEmail = (user && user.email ? String(user.email) : '').trim().toLowerCase();
+  if (!callerEmail || !allowedTaskflowEmails().includes(callerEmail)) {
+    const err = new Error('This account is not authorized to access English Coach.');
+    err.statusCode = 403;
+    throw err;
+  }
+
   const serviceKey = process.env.ENGLISH_SERVICE_KEY;
   const accountEmail = process.env.ENGLISH_ACCOUNT_EMAIL;
 
@@ -27,6 +42,9 @@ const bootstrapEnglishSession = async () => {
         'X-Service-Key': serviceKey,
       },
       body: JSON.stringify({ email: accountEmail }),
+      // Long enough for a sleeping free-tier instance to wake (~1 min), short
+      // enough to answer before Vercel's 120 s proxy limit.
+      signal: AbortSignal.timeout(100_000),
     });
   } catch (networkErr) {
     const err = new Error('English Coach service is unreachable.');

@@ -1,4 +1,14 @@
+import { useEffect, useState } from 'react';
+
 export default function LoadingSpinner({ fullScreen = false, size = 40 }) {
+  // The free-tier servers sleep when idle; explain a long first load.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!fullScreen) return undefined;
+    const timer = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(timer);
+  }, [fullScreen]);
+
   const spinner = (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
       <div
@@ -13,7 +23,7 @@ export default function LoadingSpinner({ fullScreen = false, size = 40 }) {
       />
       {fullScreen && (
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', letterSpacing: '0.05em' }}>
-          Loading...
+          {slow ? 'Waking up the server — this can take about a minute…' : 'Loading...'}
         </p>
       )}
     </div>

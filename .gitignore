@@ -42,3 +42,9 @@ server/uploads/*
 # Separate private repositories (never commit into this public repo)
 personal-english-coach/
 SkillArena/
+
+# Machine-local Claude Code permissions: may capture tokens typed in commands
+.claude/settings.local.json
+
+# Vercel CLI project link
+.vercel

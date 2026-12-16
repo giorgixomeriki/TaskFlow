@@ -6,6 +6,9 @@ import LoadingSpinner from '../components/LoadingSpinner';
 import FormField from '../components/FormField';
 import ErrorBox from '../components/ErrorBox';
 
+// Mirrors the server's ALLOW_REGISTRATION gate (closed in production by default).
+const REGISTRATION_OPEN = import.meta.env.DEV || import.meta.env.VITE_ALLOW_REGISTRATION === 'true';
+
 export default function Login() {
   const { login } = useAuth();
   const navigate  = useNavigate();
@@ -96,25 +99,29 @@ export default function Login() {
           </button>
         </form>
 
-        {/* Divider */}
-        <div style={styles.divider}>
-          <div style={styles.dividerLine} />
-          <span style={styles.dividerText}>or</span>
-          <div style={styles.dividerLine} />
-        </div>
+        {REGISTRATION_OPEN && (
+          <>
+            {/* Divider */}
+            <div style={styles.divider}>
+              <div style={styles.dividerLine} />
+              <span style={styles.dividerText}>or</span>
+              <div style={styles.dividerLine} />
+            </div>
 
-        {/* Register link */}
-        <p style={styles.switchText}>
-          Don't have an account?{' '}
-          <Link
-            to="/register"
-            style={{ color: 'var(--primary-light)', fontWeight: 600, transition: 'color var(--transition)' }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--accent-light)')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--primary-light)')}
-          >
-            Create one free →
-          </Link>
-        </p>
+            {/* Register link */}
+            <p style={styles.switchText}>
+              Don't have an account?{' '}
+              <Link
+                to="/register"
+                style={{ color: 'var(--primary-light)', fontWeight: 600, transition: 'color var(--transition)' }}
+                onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--accent-light)')}
+                onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--primary-light)')}
+              >
+                Create one free →
+              </Link>
+            </p>
+          </>
+        )}
       </div>
     </div>
   );

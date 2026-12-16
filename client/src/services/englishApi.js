@@ -19,4 +19,40 @@ englishApi.interceptors.request.use((config) => {
   return config;
 });
 
+// The access token lives 15 minutes; a study session is longer. On a 401, renew
+// it once from the refresh cookie and replay the request, so an answer given
+// after the token expired is still saved. The refresh token rotates on use, so
+// parallel 401s must share one refresh call rather than each sending their own.
+let refreshing = null;
+
+function refreshEnglishSession() {
+  refreshing ??= englishApi
+    .post('/auth/refresh')
+    .then(({ data }) => {
+      localStorage.setItem(EN_TOKEN_KEY, data.accessToken);
+      return data;
+    })
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+englishApi.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const { config, response } = error;
+    if (response?.status !== 401 || !config || config._retried || config.url?.startsWith('/auth/')) {
+      throw error;
+    }
+    config._retried = true;
+    try {
+      await refreshEnglishSession();
+    } catch {
+      throw error;
+    }
+    return englishApi(config);
+  }
+);
+
 export default englishApi;
