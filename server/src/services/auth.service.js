@@ -17,7 +17,7 @@ const register = async ({ name, email, password }) => {
     });
 
     console.log(`[register] success — userId: ${user.id}`);
-    const token = generateToken(user.id);
+    const token = generateToken(user.id, hashedPassword);
     return { user, token };
   } catch (err) {
     // P2002 = Prisma unique constraint violation
@@ -48,7 +48,7 @@ const login = async ({ email, password }) => {
     throw error;
   }
 
-  const token = generateToken(user.id);
+  const token = generateToken(user.id, user.password);
   const { password: _, ...userWithoutPassword } = user;
 
   return { user: userWithoutPassword, token };
