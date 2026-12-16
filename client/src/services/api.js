@@ -1,10 +1,11 @@
 import axios from 'axios';
 import { TOKEN_KEY } from '../constants';
 
-// In development, VITE_API_URL is empty so Vite's proxy handles /api/* → localhost:5000
-// In production, set VITE_API_URL=https://your-api.com
+// Always the app's own origin: Vite's proxy (development) and vercel.json
+// rewrites (production) forward /api/*. English Coach's session cookie only
+// works that way, so a deployed build ignores VITE_API_URL on purpose.
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '',
+  baseURL: (import.meta.env.DEV && import.meta.env.VITE_API_URL) || '',
   headers: { 'Content-Type': 'application/json' },
 });
 
