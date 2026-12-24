@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import EnglishConnectGate from '../components/EnglishConnectGate';
 import LoadingSpinner from '../components/LoadingSpinner';
+import LoadError from '../components/LoadError';
 import WritingPromptView from '../components/WritingPromptView';
 import { getWritingPrompts } from '../services/englishWritingService';
 
@@ -11,8 +12,15 @@ function ListBody() {
   const navigate = useNavigate();
   const [prompts, setPrompts] = useState(null);
 
-  useEffect(() => { getWritingPrompts().then(setPrompts); }, []);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(() => {
+    setFailed(false);
+    getWritingPrompts().then(setPrompts).catch(() => setFailed(true));
+  }, []);
 
+  useEffect(() => { load(); }, [load]);
+
+  if (failed) return <LoadError onRetry={load} />;
   if (!prompts) return <LoadingSpinner />;
 
   return (

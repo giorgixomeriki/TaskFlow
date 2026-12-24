@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import EnglishConnectGate from '../components/EnglishConnectGate';
 import LoadingSpinner from '../components/LoadingSpinner';
+import LoadError from '../components/LoadError';
 import ListeningTextView from '../components/ListeningTextView';
 import { getListeningTexts } from '../services/englishListeningService';
 
@@ -11,8 +12,15 @@ function ListBody() {
   const navigate = useNavigate();
   const [texts, setTexts] = useState(null);
 
-  useEffect(() => { getListeningTexts().then(setTexts); }, []);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(() => {
+    setFailed(false);
+    getListeningTexts().then(setTexts).catch(() => setFailed(true));
+  }, []);
 
+  useEffect(() => { load(); }, [load]);
+
+  if (failed) return <LoadError onRetry={load} />;
   if (!texts) return <LoadingSpinner />;
 
   return (

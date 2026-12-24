@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import EnglishConnectGate from '../components/EnglishConnectGate';
 import LoadingSpinner from '../components/LoadingSpinner';
+import LoadError from '../components/LoadError';
 import { getWeakAreas } from '../services/englishWeakAreasService';
 
 function Section({ title, children, empty }) {
@@ -29,8 +30,15 @@ function Row({ left, right, rightColor }) {
 function WeakAreasBody() {
   const [data, setData] = useState(null);
 
-  useEffect(() => { getWeakAreas().then(setData); }, []);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(() => {
+    setFailed(false);
+    getWeakAreas().then(setData).catch(() => setFailed(true));
+  }, []);
 
+  useEffect(() => { load(); }, [load]);
+
+  if (failed) return <LoadError onRetry={load} />;
   if (!data) return <LoadingSpinner />;
 
   return (

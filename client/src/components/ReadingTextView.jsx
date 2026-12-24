@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import LoadingSpinner from './LoadingSpinner';
+import LoadError from './LoadError';
+import ErrorBox from './ErrorBox';
 import { getReadingTextDetail, submitReadingAttempt, getReadingNote, saveReadingNote } from '../services/englishReadingService';
 import { lookupVocabularyWord, addWordToDeck } from '../services/englishVocabularyService';
 
@@ -252,6 +254,7 @@ function NotesPanel({ value, onChange, onManualSave, onClear, status, updatedAt 
 export default function ReadingTextView({ slug, onComplete }) {
   const [text, setText] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -276,6 +279,7 @@ export default function ReadingTextView({ slug, onComplete }) {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError('');
     setResult(null);
     setAnswers({});
     noteReadyRef.current = false;
@@ -296,6 +300,8 @@ export default function ReadingTextView({ slug, onComplete }) {
       } finally {
         noteReadyRef.current = true;
       }
+    } catch {
+      setError('This could not be loaded. The server may still be waking up.');
     } finally {
       setLoading(false);
     }
@@ -360,6 +366,7 @@ export default function ReadingTextView({ slug, onComplete }) {
 
   const handleSubmit = async () => {
     setSubmitting(true);
+    setError('');
     try {
       const payload = text.questions.map((q) => ({ questionIndex: q.index, answer: answers[q.index] || '' }));
       const finalDuration = getLiveElapsedSeconds();
@@ -368,13 +375,15 @@ export default function ReadingTextView({ slug, onComplete }) {
       setElapsedSeconds(finalDuration);
       setTimerRunning(false);
       setResult(res);
+    } catch {
+      setError('That wasn’t saved. Check your connection and try again.');
     } finally {
       setSubmitting(false);
     }
   };
 
   if (loading) return <LoadingSpinner />;
-  if (!text) return null;
+  if (!text) return <LoadError message={error || undefined} onRetry={load} />;
 
   const allAnswered = text.questions.every((q) => answers[q.index]);
   const minutesReadable = (seconds) => Math.max(1, Math.round(seconds / 60));
@@ -397,7 +406,7 @@ export default function ReadingTextView({ slug, onComplete }) {
       </div>
       <h2 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--text)', margin: '4px 0 16px' }}>{text.title}</h2>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 20, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(360px, 100%), 1fr))', gap: 20, alignItems: 'start' }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: 20, marginBottom: 16 }}>
             <ClickableBody body={text.body} />
@@ -471,6 +480,7 @@ export default function ReadingTextView({ slug, onComplete }) {
           updatedAt={noteUpdatedAt}
         />
       </div>
+      {error && <div role="alert" style={{ marginTop: 12 }}><ErrorBox message={error} /></div>}
     </div>
   );
 }

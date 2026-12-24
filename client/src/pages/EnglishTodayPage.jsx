@@ -1,165 +1,152 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import EnglishConnectGate from '../components/EnglishConnectGate';
+import ErrorBox from '../components/ErrorBox';
+import LoadError from '../components/LoadError';
 import LoadingSpinner from '../components/LoadingSpinner';
-import { getTodayPlan } from '../services/englishDailyService';
+import { getLearnHome, messageFrom, startLearnSession } from '../services/englishLearnService';
 
-function StepRow({ label, status, detail }) {
-  const statusColor = status === 'Completed' ? 'var(--success)' : status === 'Skipped' ? 'var(--text-muted)' : 'var(--warning)';
-  const statusLabel = status === 'Completed' ? 'Done' : status === 'Skipped' ? 'Skipped' : 'Pending';
-  return (
-    <div
-      style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        padding: '14px 16px',
-        borderBottom: '1px solid var(--border)',
-      }}
-    >
-      <div>
-        <p style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--text)' }}>{label}</p>
-        {detail && <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 2 }}>{detail}</p>}
-      </div>
-      <span
-        style={{
-          fontSize: '0.72rem',
-          fontWeight: 700,
-          color: statusColor,
-          textTransform: 'uppercase',
-          letterSpacing: '0.05em',
-        }}
-      >
-        {statusLabel}
-      </span>
-    </div>
-  );
-}
+const LENGTHS = [15, 30, 60, 90, 120];
 
-function TodayBody() {
+const MODES = [
+  { mode: 'Quick', minutes: 10, title: 'Quick practice', text: 'About 10 minutes, a bit of everything' },
+  { mode: 'Review', minutes: 20, title: 'Review', text: 'Words and mistakes that are due' },
+  { mode: 'Weakness', minutes: 20, title: 'Weak spots', text: 'Only what you get wrong most' },
+  { mode: 'Interview', minutes: 30, title: 'Interview practice', text: 'Dialogue, vocabulary and speaking for a job interview' },
+];
+
+const MODE_NAMES = { Mission: 'mission', Quick: 'quick practice', Review: 'review', Weakness: 'weak spots session', Interview: 'interview practice' };
+
+const STATUS = {
+  NotStarted: ['Not started', ''],
+  NeedsWork: ['Needs work', 'is-weak'],
+  Practising: ['Practising', 'is-mid'],
+  Strong: ['Strong', 'is-strong'],
+};
+
+function Home() {
   const navigate = useNavigate();
-  const [plan, setPlan] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [home, setHome] = useState(null);
+  const [minutes, setMinutes] = useState(null); // null = the learner's daily goal
+  const [loadError, setLoadError] = useState('');
+  const [startError, setStartError] = useState('');
+  const [starting, setStarting] = useState(false);
+  const [replacing, setReplacing] = useState(null); // the start waiting for "yes, end the unfinished one"
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
+    setLoadError('');
     try {
-      const data = await getTodayPlan();
-      setPlan(data);
-    } catch {
-      setError('Could not load today’s plan.');
-    } finally {
-      setLoading(false);
+      setHome(await getLearnHome(minutes));
+    } catch (err) {
+      setLoadError(messageFrom(err, 'Your plan could not be loaded. The server may still be waking up.'));
     }
-  }, []);
+  }, [minutes]);
 
   useEffect(() => { load(); }, [load]);
 
-  if (loading) return <LoadingSpinner />;
-  if (error) return <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{error}</p>;
-  if (!plan) return null;
+  const start = async (options) => {
+    setStarting(true);
+    setStartError('');
+    try {
+      const session = await startLearnSession(options);
+      navigate(`/english/learn/${session.id}`);
+    } catch (err) {
+      setStartError(messageFrom(err, 'The session could not be started. Please try again.'));
+      setReplacing(null);
+      setStarting(false);
+    }
+  };
+
+  if (loadError) return <LoadError message={loadError} onRetry={load} />;
+  if (!home) return <LoadingSpinner />;
+
+  const { activeSession: active } = home;
+  const chosen = minutes ?? home.suggestedMinutes;
+  const request = (options) => (active ? setReplacing(options) : start(options));
+  const lengths = [...new Set([...LENGTHS, home.suggestedMinutes])].sort((a, b) => a - b);
 
   return (
-    <div style={{ maxWidth: 640, margin: '0 auto' }}>
-      <div style={{ textAlign: 'center', marginBottom: 28 }}>
-        <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text)', marginBottom: 6 }}>
-          {plan.allResolved ? 'Today’s session is complete' : 'Ready for today’s session'}
-        </h2>
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-          Estimated {plan.estimatedMinutes} minute{plan.estimatedMinutes === 1 ? '' : 's'}
-        </p>
+    <div className="en-page is-wide">
+      <section className="en-card en-hero">
+        <h1 className="en-title">{active ? 'Pick up where you left off' : 'Today’s mission'}</h1>
+        {active ? (
+          <>
+            <p className="en-muted">Your {MODE_NAMES[active.mode]}: {active.stepsDone} of {active.stepsTotal} steps done.</p>
+            <button type="button" className="btn-gradient en-start" onClick={() => navigate(`/english/learn/${active.id}`)}>Continue learning</button>
+          </>
+        ) : (
+          <button type="button" className="btn-gradient en-start" disabled={starting} onClick={() => start({ mode: 'Mission', minutes: chosen })}>
+            {starting ? 'Preparing…' : 'Start Learning'}
+          </button>
+        )}
+
+        <div className="en-row" role="group" aria-label="Session length">
+          {lengths.map((m) => (
+            <button type="button" key={m} className={`en-chip${m === chosen ? ' is-active' : ''}`} aria-pressed={m === chosen} onClick={() => setMinutes(m)}>{m} min</button>
+          ))}
+        </div>
+
+        {startError && <ErrorBox message={startError} />}
+        {replacing && (
+          <div className="en-confirm" role="alertdialog" aria-label="End the unfinished session?">
+            <p>This ends your unfinished session. Everything you’ve answered stays saved.</p>
+            <div className="en-row">
+              <button type="button" className="btn-gradient" disabled={starting} onClick={() => start({ ...replacing, replace: true })}>End it and start new</button>
+              <button type="button" className="en-ghost" onClick={() => setReplacing(null)}>Keep it</button>
+            </div>
+          </div>
+        )}
+
+        <h2 className="en-h2">{active ? 'Next mission' : 'What you’ll do'}</h2>
+        <ol className="en-plan">
+          {home.preview.map((s, i) => (
+            // eslint-disable-next-line react/no-array-index-key
+            <li key={i}>
+              <div><strong>{s.title}</strong><p className="en-muted">{s.reason}</p></div>
+              <span className="en-muted">{s.minutes} min</span>
+            </li>
+          ))}
+        </ol>
+        {active && <button type="button" className="en-ghost" onClick={() => request({ mode: 'Mission', minutes: chosen })}>Start this mission instead</button>}
+      </section>
+
+      <div className="en-stats">
+        <Link to="/english/review"><strong>{home.dueWords}</strong> {home.dueWords === 1 ? 'word' : 'words'} due for review</Link>
+        <Link to="/english/mistakes"><strong>{home.openMistakes}</strong> open {home.openMistakes === 1 ? 'mistake' : 'mistakes'}, {home.dueMistakes} due today</Link>
+        <Link to="/english/progress"><strong>{home.streakDays}</strong> {home.streakDays === 1 ? 'day' : 'days'} in a row</Link>
       </div>
 
-      <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', overflow: 'hidden', marginBottom: 24 }}>
-        <StepRow
-          label="Vocabulary Review"
-          status={plan.vocabReviewStatus}
-          detail={`${plan.dueReviewCount} word${plan.dueReviewCount === 1 ? '' : 's'} due`}
-        />
-        <StepRow
-          label="New Vocabulary"
-          status={plan.newVocabStatus}
-          detail={`${plan.newWords.length} new word${plan.newWords.length === 1 ? '' : 's'}`}
-        />
-        <StepRow
-          label="Grammar"
-          status={plan.grammarStatus}
-          detail={plan.grammarLessonTitle ? `${plan.grammarTopicName} — ${plan.grammarLessonTitle}` : 'No lesson available'}
-        />
-        <StepRow
-          label="Reading"
-          status={plan.readingStatus}
-          detail={plan.readingTextTitle ? `${plan.readingTextTitle} (${plan.readingEstimatedMinutes} min)` : 'No text available'}
-        />
-        <StepRow
-          label="Listening"
-          status={plan.listeningStatus}
-          detail={plan.listeningTextTitle ? `${plan.listeningTextTitle} (${plan.listeningEstimatedMinutes} min)` : 'No exercise available'}
-        />
-        <StepRow
-          label="Writing"
-          status={plan.writingStatus}
-          detail={plan.writingPromptTitle ? `${plan.writingPromptTitle} (${plan.writingEstimatedMinutes} min)` : 'No prompt available'}
-        />
-        <StepRow
-          label="Speaking"
-          status={plan.speakingStatus}
-          detail={plan.speakingPromptTitle ? `${plan.speakingPromptTitle} (${plan.speakingEstimatedMinutes} min)` : 'No prompt available'}
-        />
+      <h2 className="en-h2">Other ways to practise</h2>
+      <div className="en-modes">
+        {MODES.map((m) => (
+          <button type="button" key={m.mode} className="en-mode" disabled={starting} onClick={() => request({ mode: m.mode, minutes: m.minutes })}>
+            <strong>{m.title}</strong><span className="en-muted">{m.text}</span>
+          </button>
+        ))}
       </div>
 
-      <button
-        className="btn-gradient"
-        style={{ width: '100%', padding: '14px', fontSize: '0.95rem' }}
-        onClick={() => navigate('/english/session')}
-      >
-        {plan.allResolved ? 'Review Today’s Session' : 'Start / Continue Daily Session'}
-      </button>
+      <h2 className="en-h2">Grammar topics</h2>
+      <section className="en-card">
+        {home.topics.map((t) => {
+          const [label, tone] = STATUS[t.status];
+          return (
+            <div key={t.slug} className="en-row en-between en-line">
+              <span>{t.title} <span className="en-muted">{t.level}</span></span>
+              <span className="en-row">
+                {t.recentTotal > 0 && <span className="en-muted">{t.recentCorrect} of last {t.recentTotal} right</span>}
+                <span className={`en-badge ${tone}`}>{label}</span>
+              </span>
+            </div>
+          );
+        })}
+        <p className="en-muted">“Strong” needs typed answers on more than one day. It says how a topic is going, not what your level is.</p>
+      </section>
 
-      <div style={{ display: 'flex', gap: 10, marginTop: 16, justifyContent: 'center', flexWrap: 'wrap' }}>
-        <LinkButton label="Vocabulary" onClick={() => navigate('/english/vocabulary')} />
-        <LinkButton label="Grammar" onClick={() => navigate('/english/grammar')} />
-        <LinkButton label="Reading" onClick={() => navigate('/english/reading')} />
-        <LinkButton label="Listening" onClick={() => navigate('/english/listening')} />
-        <LinkButton label="Writing" onClick={() => navigate('/english/writing')} />
-        <LinkButton label="Speaking" onClick={() => navigate('/english/speaking')} />
-        <LinkButton label="Weak Areas" onClick={() => navigate('/english/weak-areas')} />
-        <LinkButton label="Progress" onClick={() => navigate('/english/progress')} />
-      </div>
+      <p className="en-muted">Prefer the earlier step-by-step plan? <Link to="/english/session">Open the daily session</Link></p>
     </div>
-  );
-}
-
-function LinkButton({ label, onClick }) {
-  return (
-    <button
-      onClick={onClick}
-      style={{
-        padding: '8px 14px',
-        borderRadius: 'var(--radius-md)',
-        border: '1px solid var(--border)',
-        background: 'transparent',
-        color: 'var(--text-muted)',
-        cursor: 'pointer',
-        fontSize: '0.8rem',
-      }}
-    >
-      {label}
-    </button>
   );
 }
 
 export default function EnglishTodayPage() {
-  return (
-    <div style={{ padding: '28px 24px 48px', maxWidth: 1000, margin: '0 auto' }}>
-      <header style={{ marginBottom: 24, textAlign: 'center' }}>
-        <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text)' }}>English Today</h1>
-      </header>
-      <EnglishConnectGate>
-        <TodayBody />
-      </EnglishConnectGate>
-    </div>
-  );
+  return <EnglishConnectGate><Home /></EnglishConnectGate>;
 }

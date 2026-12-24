@@ -1,5 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import LoadingSpinner from './LoadingSpinner';
+import LoadError from './LoadError';
+import ErrorBox from './ErrorBox';
+import useSpeech from '../hooks/useSpeech';
 import { getListeningTextDetail, submitListeningAttempt } from '../services/englishListeningService';
 import { lookupVocabularyWord, addWordToDeck } from '../services/englishVocabularyService';
 
@@ -103,22 +106,33 @@ function ClickableTranscript({ transcript }) {
   );
 }
 
+/** "Anna: Hello" is spoken as "Hello" in Anna's voice, so the names aren't read out. */
+const toSpokenLines = (transcript) => transcript.split('\n').filter((l) => l.trim()).map((line) => {
+  const match = line.match(/^([A-Z][\w .'-]{0,30}):\s*(.+)$/);
+  return match ? { speaker: match[1], text: match[2] } : { text: line };
+});
+
 export default function ListeningTextView({ slug, onComplete }) {
   const [text, setText] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [showTranscript, setShowTranscript] = useState(false);
+  const { supported, speaking, speak, stop } = useSpeech();
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError('');
     setResult(null);
     setAnswers({});
     setShowTranscript(false);
     try {
       const data = await getListeningTextDetail(slug);
       setText(data);
+    } catch {
+      setError('This could not be loaded. The server may still be waking up.');
     } finally {
       setLoading(false);
     }
@@ -128,17 +142,20 @@ export default function ListeningTextView({ slug, onComplete }) {
 
   const handleSubmit = async () => {
     setSubmitting(true);
+    setError('');
     try {
       const payload = text.questions.map((q) => ({ questionIndex: q.index, answer: answers[q.index] || '' }));
       const res = await submitListeningAttempt(text.id, payload);
       setResult(res);
+    } catch {
+      setError('That wasn’t saved. Check your connection and try again.');
     } finally {
       setSubmitting(false);
     }
   };
 
   if (loading) return <LoadingSpinner />;
-  if (!text) return null;
+  if (!text) return <LoadError message={error || undefined} onRetry={load} />;
 
   const allAnswered = text.questions.every((q) => answers[q.index]);
 
@@ -152,9 +169,23 @@ export default function ListeningTextView({ slug, onComplete }) {
       <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: 20, marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: showTranscript ? 14 : 0 }}>
           <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-            No audio yet — read the transcript as a stand-in and answer the comprehension questions below.
+            {supported
+              ? 'Listen first and answer the questions, then check the transcript. The voice is your browser’s, not a recording.'
+              : 'This browser can’t read text aloud, so use the transcript instead.'}
           </span>
         </div>
+        {supported && (
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '12px 0' }}>
+            {speaking ? (
+              <button type="button" className="btn-gradient" onClick={stop}>■ Stop</button>
+            ) : (
+              <>
+                <button type="button" className="btn-gradient" onClick={() => speak(toSpokenLines(text.transcript))}>▶ Play</button>
+                <button type="button" className="btn-gradient" onClick={() => speak(toSpokenLines(text.transcript), { rate: 0.75 })}>▶ Slower</button>
+              </>
+            )}
+          </div>
+        )}
         {!showTranscript ? (
           <button
             className="btn-gradient"
@@ -213,6 +244,7 @@ export default function ListeningTextView({ slug, onComplete }) {
           )}
         </div>
       )}
+      {error && <div role="alert" style={{ marginTop: 12 }}><ErrorBox message={error} /></div>}
     </div>
   );
 }

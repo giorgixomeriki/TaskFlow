@@ -253,3 +253,11 @@ img { display: block; max-width: 100%; }
 .coin-input-wrap .input-base {
   padding-left: 28px;
 }
+
+/* ── App shell on phones: the sidebar floats over the page instead of squeezing it ── */
+.app-sidebar-backdrop { display: none; }
+@media (max-width: 767px) {
+  .app-sidebar { position: fixed; top: 64px; bottom: 0; left: 0; z-index: 90; }
+  .app-sidebar-backdrop { display: block; position: fixed; inset: 64px 0 0; z-index: 80; background: rgba(0, 0, 0, 0.55); border: none; }
+  .navbar-user-text, .navbar-divider { display: none !important; }
+}

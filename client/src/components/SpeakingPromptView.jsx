@@ -1,21 +1,27 @@
 import { useState, useEffect, useCallback } from 'react';
 import LoadingSpinner from './LoadingSpinner';
+import LoadError from './LoadError';
+import ErrorBox from './ErrorBox';
 import { getSpeakingPromptDetail, submitSpeakingAttempt } from '../services/englishSpeakingService';
 
 export default function SpeakingPromptView({ slug, onComplete }) {
   const [prompt, setPrompt] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [notes, setNotes] = useState('');
   const [result, setResult] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError('');
     setResult(null);
     setNotes('');
     try {
       const data = await getSpeakingPromptDetail(slug);
       setPrompt(data);
+    } catch {
+      setError('This could not be loaded. The server may still be waking up.');
     } finally {
       setLoading(false);
     }
@@ -26,16 +32,19 @@ export default function SpeakingPromptView({ slug, onComplete }) {
   const handleSubmit = async () => {
     if (submitting) return;
     setSubmitting(true);
+    setError('');
     try {
       const res = await submitSpeakingAttempt(prompt.id, notes.trim() || null);
       setResult(res);
+    } catch {
+      setError('That wasn’t saved. Check your connection and try again.');
     } finally {
       setSubmitting(false);
     }
   };
 
   if (loading) return <LoadingSpinner />;
-  if (!prompt) return null;
+  if (!prompt) return <LoadError message={error || undefined} onRetry={load} />;
 
   return (
     <div style={{ maxWidth: 640, margin: '0 auto' }}>
@@ -101,6 +110,7 @@ export default function SpeakingPromptView({ slug, onComplete }) {
           )}
         </div>
       )}
+      {error && <div role="alert" style={{ marginTop: 12 }}><ErrorBox message={error} /></div>}
     </div>
   );
 }

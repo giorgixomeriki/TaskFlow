@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import EnglishConnectGate from '../components/EnglishConnectGate';
 import LoadingSpinner from '../components/LoadingSpinner';
+import LoadError from '../components/LoadError';
 import { getEnglishProgress } from '../services/englishVocabularyService';
 
 function Stat({ label, value, color }) {
@@ -26,12 +27,15 @@ function ProgressBody() {
   const [progress, setProgress] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    getEnglishProgress().then(setProgress).finally(() => setLoading(false));
+  const load = useCallback(() => {
+    setLoading(true);
+    getEnglishProgress().then(setProgress).catch(() => {}).finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => { load(); }, [load]);
+
   if (loading) return <LoadingSpinner />;
-  if (!progress) return null;
+  if (!progress) return <LoadError onRetry={load} />;
 
   const { today, vocabulary, grammar, reading, listening, writing, speaking, streakDays } = progress;
 

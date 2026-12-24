@@ -1,10 +1,18 @@
-import { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import Navbar  from './Navbar';
 import Sidebar from './Sidebar';
 
+const isPhone = () => window.matchMedia('(max-width: 767px)').matches;
+
 export default function Layout() {
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => !isPhone());
+  const { pathname } = useLocation();
+
+  // On a phone the open menu covers the page, so choosing an item closes it.
+  useEffect(() => {
+    if (isPhone()) setSidebarOpen(false);
+  }, [pathname]);
 
   return (
     <div
@@ -26,6 +34,8 @@ export default function Layout() {
 
         {/* Sidebar column — animates width */}
         <div
+          className="app-sidebar"
+          inert={sidebarOpen ? undefined : ''}
           style={{
             width:      sidebarOpen ? 220 : 0,
             flexShrink: 0,
@@ -35,6 +45,9 @@ export default function Layout() {
         >
           <Sidebar open={sidebarOpen} />
         </div>
+        {sidebarOpen && (
+          <button type="button" className="app-sidebar-backdrop" aria-label="Close menu" onClick={() => setSidebarOpen(false)} />
+        )}
 
         {/* Page content */}
         <main

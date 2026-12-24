@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import EnglishConnectGate from '../components/EnglishConnectGate';
 import LoadingSpinner from '../components/LoadingSpinner';
+import LoadError from '../components/LoadError';
 import {
   getReviewQueue,
   startReviewSession,
@@ -57,6 +58,7 @@ export function ReviewSession({ sessionId, onFinished }) {
 
   useEffect(() => { loadNext(); }, [loadNext]);
 
+  if (error && !item) return <LoadError message={error} onRetry={loadNext} />;
   if (loadingItem || !item) {
     return <LoadingSpinner />;
   }
@@ -206,13 +208,17 @@ function ReviewLanding() {
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
+  const [error, setError] = useState('');
 
   const refreshQueue = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const data = await getReviewQueue();
       setQueue(data);
       if (data.activeSessionId) setSessionId(data.activeSessionId);
+    } catch {
+      setError('Your review queue could not be loaded.');
     } finally {
       setLoading(false);
     }
@@ -225,6 +231,8 @@ function ReviewLanding() {
     try {
       const session = await startReviewSession();
       setSessionId(session.id);
+    } catch {
+      setError('The review could not be started.');
     } finally {
       setStarting(false);
     }
@@ -241,6 +249,7 @@ function ReviewLanding() {
   };
 
   if (loading) return <LoadingSpinner />;
+  if (error) return <LoadError message={error} onRetry={refreshQueue} />;
   if (summary) return <SessionSummary summary={summary} onDone={handleBackToLanding} />;
   if (sessionId) return <ReviewSession sessionId={sessionId} onFinished={handleFinished} />;
 

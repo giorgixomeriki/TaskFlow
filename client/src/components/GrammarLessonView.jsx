@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import LoadingSpinner from './LoadingSpinner';
+import LoadError from './LoadError';
+import ErrorBox from './ErrorBox';
 import {
   getGrammarLessonDetail,
   startGrammarLesson,
@@ -9,14 +11,18 @@ import {
 
 function ExerciseCard({ lessonId, exercise, result, onAnswered }) {
   const [answer, setAnswer] = useState('');
+  const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const submitAnswer = async (value) => {
     if (!value.trim() || submitting) return;
     setSubmitting(true);
+    setError('');
     try {
       const res = await submitGrammarExercise(lessonId, exercise.index, value);
       onAnswered(exercise.index, res);
+    } catch {
+      setError('That wasn’t saved. Check your connection and try again.');
     } finally {
       setSubmitting(false);
     }
@@ -72,6 +78,7 @@ function ExerciseCard({ lessonId, exercise, result, onAnswered }) {
           <button className="btn-gradient" onClick={handleSubmit} disabled={submitting}>Check</button>
         </div>
       )}
+      {error && <p role="alert" style={{ color: 'var(--danger)', fontSize: '0.82rem', marginTop: 8 }}>{error}</p>}
     </div>
   );
 }
@@ -79,15 +86,19 @@ function ExerciseCard({ lessonId, exercise, result, onAnswered }) {
 export default function GrammarLessonView({ slug, onComplete }) {
   const [lesson, setLesson] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [results, setResults] = useState({});
   const [completing, setCompleting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const data = await getGrammarLessonDetail(slug);
       setLesson(data);
       startGrammarLesson(data.id).catch(() => {});
+    } catch {
+      setError('This could not be loaded. The server may still be waking up.');
     } finally {
       setLoading(false);
     }
@@ -101,16 +112,19 @@ export default function GrammarLessonView({ slug, onComplete }) {
 
   const handleComplete = async () => {
     setCompleting(true);
+    setError('');
     try {
       await completeGrammarLesson(lesson.id);
       onComplete?.();
+    } catch {
+      setError('That wasn’t saved. Check your connection and try again.');
     } finally {
       setCompleting(false);
     }
   };
 
   if (loading) return <LoadingSpinner />;
-  if (!lesson) return null;
+  if (!lesson) return <LoadError message={error || undefined} onRetry={load} />;
 
   const allAnswered = lesson.exercises.length === 0 || lesson.exercises.every((ex) => results[ex.index]);
 
@@ -172,6 +186,7 @@ export default function GrammarLessonView({ slug, onComplete }) {
           {completing ? 'Saving…' : allAnswered ? 'Complete Lesson' : 'Answer all exercises to continue'}
         </button>
       )}
+      {error && <div role="alert" style={{ marginTop: 12 }}><ErrorBox message={error} /></div>}
     </div>
   );
 }

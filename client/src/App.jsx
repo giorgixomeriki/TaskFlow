@@ -39,6 +39,9 @@ import WritingPage             from './pages/WritingPage';
 import SpeakingPage            from './pages/SpeakingPage';
 import WeakAreasPage           from './pages/WeakAreasPage';
 import AICoachPage             from './pages/AICoachPage';
+import EnglishLayout           from './components/EnglishLayout';
+import LearnSessionPage        from './pages/LearnSessionPage';
+import MistakesPage            from './pages/MistakesPage';
 
 export default function App() {
   const { isLoading } = useAuth();
@@ -70,24 +73,28 @@ export default function App() {
         <Route path="/learning"                    element={<LearningPage />} />
         <Route path="/learning/practice/:topicSlug" element={<PracticeSessionPage />} />
         <Route path="/learning/progress"            element={<LearningProgressPage />} />
-        <Route path="/english"            element={<EnglishTodayPage />} />
-        <Route path="/english/session"    element={<DailySessionPage />} />
-        <Route path="/english/vocabulary" element={<EnglishVocabularyPage />} />
-        <Route path="/english/vocabulary/matching" element={<VocabularyMatchingPage />} />
-        <Route path="/english/vocabulary/:id" element={<EnglishVocabularyPage />} />
-        <Route path="/english/review"     element={<EnglishReviewPage />} />
-        <Route path="/english/grammar"        element={<GrammarPage />} />
-        <Route path="/english/grammar/:slug"  element={<GrammarPage />} />
-        <Route path="/english/reading"        element={<ReadingPage />} />
-        <Route path="/english/reading/:slug"  element={<ReadingPage />} />
-        <Route path="/english/listening"      element={<ListeningPage />} />
-        <Route path="/english/listening/:slug" element={<ListeningPage />} />
-        <Route path="/english/writing"        element={<WritingPage />} />
-        <Route path="/english/writing/:slug"  element={<WritingPage />} />
-        <Route path="/english/speaking"       element={<SpeakingPage />} />
-        <Route path="/english/speaking/:slug" element={<SpeakingPage />} />
-        <Route path="/english/weak-areas" element={<WeakAreasPage />} />
-        <Route path="/english/progress"   element={<EnglishProgressPage />} />
+        <Route element={<EnglishLayout />}>
+          <Route path="/english"            element={<EnglishTodayPage />} />
+          <Route path="/english/session"    element={<DailySessionPage />} />
+          <Route path="/english/vocabulary" element={<EnglishVocabularyPage />} />
+          <Route path="/english/vocabulary/matching" element={<VocabularyMatchingPage />} />
+          <Route path="/english/vocabulary/:id" element={<EnglishVocabularyPage />} />
+          <Route path="/english/review"     element={<EnglishReviewPage />} />
+          <Route path="/english/grammar"        element={<GrammarPage />} />
+          <Route path="/english/grammar/:slug"  element={<GrammarPage />} />
+          <Route path="/english/reading"        element={<ReadingPage />} />
+          <Route path="/english/reading/:slug"  element={<ReadingPage />} />
+          <Route path="/english/listening"      element={<ListeningPage />} />
+          <Route path="/english/listening/:slug" element={<ListeningPage />} />
+          <Route path="/english/writing"        element={<WritingPage />} />
+          <Route path="/english/writing/:slug"  element={<WritingPage />} />
+          <Route path="/english/speaking"       element={<SpeakingPage />} />
+          <Route path="/english/speaking/:slug" element={<SpeakingPage />} />
+          <Route path="/english/weak-areas" element={<WeakAreasPage />} />
+          <Route path="/english/progress"   element={<EnglishProgressPage />} />
+          <Route path="/english/learn/:id"  element={<LearnSessionPage />} />
+          <Route path="/english/mistakes"   element={<MistakesPage />} />
+        </Route>
         <Route path="/ai-coach"           element={<AICoachPage />} />
 
         {/* ── Cognitive Performance OS — isolated provider ── */}

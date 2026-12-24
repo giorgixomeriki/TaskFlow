@@ -157,7 +157,7 @@ export default function Navbar({ onToggleSidebar, sidebarOpen }) {
           >
             {initials}
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
+          <div className="navbar-user-text" style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
             <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text)' }}>
               {user?.name}
             </span>
@@ -168,7 +168,7 @@ export default function Navbar({ onToggleSidebar, sidebarOpen }) {
         </div>
 
         {/* Divider */}
-        <div style={{ width: 1, height: 28, background: 'var(--border)', flexShrink: 0 }} />
+        <div className="navbar-divider" style={{ width: 1, height: 28, background: 'var(--border)', flexShrink: 0 }} />
 
         {/* Logout */}
         <button

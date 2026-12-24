@@ -1,21 +1,27 @@
 import { useState, useEffect, useCallback } from 'react';
 import LoadingSpinner from './LoadingSpinner';
+import LoadError from './LoadError';
+import ErrorBox from './ErrorBox';
 import { getWritingPromptDetail, submitWritingSubmission } from '../services/englishWritingService';
 
 export default function WritingPromptView({ slug, onComplete }) {
   const [prompt, setPrompt] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [text, setText] = useState('');
   const [result, setResult] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError('');
     setResult(null);
     setText('');
     try {
       const data = await getWritingPromptDetail(slug);
       setPrompt(data);
+    } catch {
+      setError('This could not be loaded. The server may still be waking up.');
     } finally {
       setLoading(false);
     }
@@ -26,16 +32,19 @@ export default function WritingPromptView({ slug, onComplete }) {
   const handleSubmit = async () => {
     if (!text.trim() || submitting) return;
     setSubmitting(true);
+    setError('');
     try {
       const res = await submitWritingSubmission(prompt.id, text);
       setResult(res);
+    } catch {
+      setError('That wasn’t saved. Check your connection and try again.');
     } finally {
       setSubmitting(false);
     }
   };
 
   if (loading) return <LoadingSpinner />;
-  if (!prompt) return null;
+  if (!prompt) return <LoadError message={error || undefined} onRetry={load} />;
 
   const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0;
 
@@ -114,6 +123,7 @@ export default function WritingPromptView({ slug, onComplete }) {
           )}
         </div>
       )}
+      {error && <div role="alert" style={{ marginTop: 12 }}><ErrorBox message={error} /></div>}
     </div>
   );
 }

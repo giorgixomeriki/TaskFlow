@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import EnglishConnectGate from '../components/EnglishConnectGate';
 import LoadingSpinner from '../components/LoadingSpinner';
+import LoadError from '../components/LoadError';
 import GrammarLessonView from '../components/GrammarLessonView';
 import ReadingTextView from '../components/ReadingTextView';
 import ListeningTextView from '../components/ListeningTextView';
@@ -68,13 +69,15 @@ function StepTabs({ plan, current }) {
   );
 }
 
-function VocabReviewStep({ dueCount, onDone }) {
+function VocabReviewStep({ dueCount, onDone, onNothingDue }) {
   const [sessionId, setSessionId] = useState(null);
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
-    if (dueCount === 0) onDone();
-  }, [dueCount, onDone]);
+    if (dueCount === 0) onNothingDue();
+    // Once per step: the parent passes a new function on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dueCount]);
 
   if (dueCount === 0) return <LoadingSpinner />;
 
@@ -121,12 +124,16 @@ function SessionBody() {
   const navigate = useNavigate();
   const [plan, setPlan] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const data = await getTodayPlan();
       setPlan(data);
+    } catch {
+      setError('Today’s plan could not be loaded.');
     } finally {
       setLoading(false);
     }
@@ -135,10 +142,16 @@ function SessionBody() {
   useEffect(() => { load(); }, [load]);
 
   const advanceStep = async (step, status) => {
-    await setDailyStepStatus(step, status);
+    try {
+      await setDailyStepStatus(step, status);
+    } catch {
+      setError('This step could not be saved. Your answers are kept.');
+      return;
+    }
     await load();
   };
 
+  if (error) return <LoadError message={error} onRetry={load} />;
   if (loading || !plan) return <LoadingSpinner />;
 
   const current = firstPendingStep(plan);
@@ -162,7 +175,7 @@ function SessionBody() {
       <StepTabs plan={plan} current={current} />
 
       {current === 'VocabReview' && (
-        <VocabReviewStep dueCount={plan.dueReviewCount} onDone={() => advanceStep('VocabReview', 'Completed')} />
+        <VocabReviewStep dueCount={plan.dueReviewCount} onDone={() => advanceStep('VocabReview', 'Completed')} onNothingDue={() => advanceStep('VocabReview', 'Skipped')} />
       )}
       {current === 'NewVocab' && (
         <NewVocabularyList words={plan.newWords} onDone={() => advanceStep('NewVocab', 'Completed')} />
@@ -198,7 +211,8 @@ function SessionBody() {
 }
 
 function NoContentStep({ label, onSkip }) {
-  useEffect(() => { onSkip(); }, [onSkip]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { onSkip(); }, []);
   return <LoadingSpinner />;
 }
 

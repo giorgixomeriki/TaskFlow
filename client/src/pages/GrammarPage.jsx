@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import EnglishConnectGate from '../components/EnglishConnectGate';
 import LoadingSpinner from '../components/LoadingSpinner';
+import LoadError from '../components/LoadError';
 import GrammarLessonView from '../components/GrammarLessonView';
 import { getGrammarTopics, getGrammarLessons } from '../services/englishGrammarService';
 
@@ -11,14 +12,18 @@ function TopicsBody() {
   const [lessons, setLessons] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoading(true);
     Promise.all([getGrammarTopics(), getGrammarLessons()]).then(([t, l]) => {
       setTopics(t);
       setLessons(l);
-    }).finally(() => setLoading(false));
+    }).catch(() => {}).finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => { load(); }, [load]);
+
   if (loading) return <LoadingSpinner />;
+  if (!topics || !lessons) return <LoadError onRetry={load} />;
 
   return (
     <div style={{ maxWidth: 720, margin: '0 auto' }}>

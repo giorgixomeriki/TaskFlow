@@ -13,7 +13,7 @@ export default defineConfig({
       // path must stay /api/v1/... verbatim or that cookie's path scope
       // never matches later requests and the browser silently drops it.
       "/api/v1": {
-        target: "http://localhost:5080",
+        target: process.env.ENGLISH_API_URL || "http://localhost:5080",
         changeOrigin: true,
       },
       // SkillArena (.NET API) — no auth/cookies involved (single local learner,
@@ -26,7 +26,7 @@ export default defineConfig({
       },
       // TaskFlow's own API (Node/Express) — everything else under /api/*
       "/api": {
-        target: "http://localhost:5001",
+        target: process.env.TASKFLOW_API_URL || "http://localhost:5001",
         changeOrigin: true,
       },
     },
