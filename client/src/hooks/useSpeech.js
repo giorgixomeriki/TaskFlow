@@ -2,8 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 const supported = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
+// Apple ships joke and very robotic voices as ordinary en-US ones; none is a good model of English.
+const NOVELTY_VOICES = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph|Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley)\b/;
+
 function englishVoices() {
-  const voices = window.speechSynthesis.getVoices().filter((v) => v.lang.replace('_', '-').startsWith('en'));
+  const voices = window.speechSynthesis.getVoices()
+    .filter((v) => v.lang.replace('_', '-').startsWith('en') && !NOVELTY_VOICES.test(v.name));
   // On-device voices don't cut off after 15 seconds the way Chrome's online ones do.
   const local = voices.filter((v) => v.localService);
   const pool = local.length ? local : voices;
