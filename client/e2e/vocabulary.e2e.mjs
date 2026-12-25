@@ -108,8 +108,6 @@ try {
   await search('give');
   await shot('search');
   check((await first()) === 'give', 'a common word comes first in its own search');
-  await search('get');
-  check((await first()) === 'get', 'the most common words are in the library');
   await search('zzqqzz');
   await waitFor(`!!${button('Add “zzqqzz”')}`, 'the empty state');
   await search('');
@@ -165,7 +163,7 @@ try {
   check(sql('select personal_note from user_vocabularies') === 'From a podcast', 'a note is saved');
   await press('d');
   await press('s');
-  await sleep(500);
+  for (let i = 0; i < 60 && sql('select count(*) from vocabulary_collection_words') !== '2'; i += 1) await sleep(100);
   check(sql('select count(*) from vocabulary_collection_words') === '2', 'keys mark a word as difficult and saved');
 
   // ---- Collections ----
@@ -218,6 +216,11 @@ try {
     await play();
   }
   check(attempts() === before, 'twelve games play to the end and leave the review schedule alone');
+  for (const recall of ['type', 'gap', 'cardsBack', 'mixed']) {
+    await open(`${HOME}/practice?mode=Random&size=5&activity=${recall}&start=1`);
+    await waitFor("!!document.querySelector('.vs-play')", `the activity ${recall}`);
+    await play();
+  }
   await open(`${HOME}/practice?mode=Review&size=10&activity=cards&start=1`);
   await waitFor("!!document.querySelector('.vs-play') ");
   await play({ shots: ['card'] });

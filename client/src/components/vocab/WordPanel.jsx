@@ -111,6 +111,12 @@ export default function WordPanel({ id, listed, position, total, search, onPrevi
         <section>
           <p className="vs-ka vs-meaning" lang="ka" tabIndex={prefs.hideGeorgian ? 0 : undefined}>{word.georgian}</p>
           {word.definition && <p lang="en" style={{ marginTop: 6 }}>{word.definition}</p>}
+          {full?.alsoExplained.map((e) => (
+            <div key={e.definition + e.georgian} className="vs-also">
+              {e.georgian !== word.georgian && <p className="vs-ka" lang="ka">{e.georgian}</p>}
+              {e.definition !== word.definition && <p lang="en">{e.definition}</p>}
+            </div>
+          ))}
           {full?.pastSimple && <p className="vs-muted" style={{ marginTop: 6 }} lang="en">{word.displayWord}, {full.pastSimple}, {full.pastParticiple}</p>}
         </section>
 
@@ -131,7 +137,7 @@ export default function WordPanel({ id, listed, position, total, search, onPrevi
           </section>
         )}
 
-        {full?.memoryTip && <section><h3>Memory tip</h3><p>{full.memoryTip}</p></section>}
+        {full?.memoryTips.length > 0 && <section><h3>Memory tip</h3>{full.memoryTips.map((t) => <p key={t}>{t}</p>)}</section>}
 
         {RELATIONS.map(([type, title]) => {
           const words = related.filter((r) => r.type === type);

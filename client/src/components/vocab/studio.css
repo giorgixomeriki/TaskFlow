@@ -129,6 +129,8 @@
 .vs-panel h2 { font-size: 1.75rem; font-weight: 750; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .vs-panel h3 { font-size: 0.84rem; font-weight: 650; color: var(--text-secondary); margin-bottom: 6px; }
 .vs-panel .vs-meaning { font-size: 1.16rem; white-space: normal; color: var(--text); overflow-wrap: anywhere; }
+.vs-also { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.vs-also .vs-ka { white-space: normal; color: var(--text); }
 .vs-panel ul { list-style: none; }
 .vs-example { display: flex; gap: 6px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--border); }
 .vs-example:first-child { border-top: none; }
