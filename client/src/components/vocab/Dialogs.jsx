@@ -71,9 +71,9 @@ export function CollectionDialog({ wordIds, title, memberOf = [], onClose, onCha
 }
 
 /** @param {{word?: object}} props the learner's own word to change; without it a new one is added */
-export function OwnWordDialog({ word, text = '', onClose, onSaved, onOpen }) {
+export function OwnWordDialog({ word, text = '', type = 'Noun', example = '', onClose, onSaved, onOpen }) {
   const [form, setForm] = useState({
-    text: word?.displayWord ?? text, georgian: word?.georgian ?? '', partOfSpeech: word?.partOfSpeech ?? 'Noun', level: word?.level ?? 'B1', definition: word?.definition ?? '', example: word?.exampleText ?? '',
+    text: word?.displayWord ?? text, georgian: word?.georgian ?? '', partOfSpeech: word?.partOfSpeech ?? type, level: word?.level ?? 'B1', definition: word?.definition ?? '', example: word?.exampleText ?? example,
   });
   const [existing, setExisting] = useState([]);
   const [busy, setBusy] = useState(false);

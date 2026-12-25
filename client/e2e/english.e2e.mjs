@@ -23,6 +23,7 @@ const sql = (query) => execFileSync('psql', ['-h', 'localhost', '-d', DB, '-Atc'
 const problems = [];
 const check = (ok, what) => { console.log(`${ok ? '  ok  ' : ' FAIL '} ${what}`); if (!ok) problems.push(what); };
 
+sql('select 1'); // fails here, before touching a page, when another demo is on this port
 const { send, evaluate, waitFor, button, click, type, press, open, resize, shot, close, consoleErrors, currentSize } = await openBrowser({ base: BASE, sizes: SIZES, shots: SHOTS });
 
 /** Nothing may stick out sideways, and everything tappable has to be big enough for a thumb. */

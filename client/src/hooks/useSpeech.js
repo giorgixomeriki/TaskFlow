@@ -9,7 +9,7 @@ const NOVELTY_VOICES = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good N
 const quality = (voice) => (/premium|enhanced|natural/i.test(voice.name) ? 2 : 0) + (voice.localService ? 1 : 0);
 
 /** @param {'US'|'GB'} [accent] preferred, if this device has such a voice */
-function englishVoices(accent) {
+export function englishVoices(accent) {
   const voices = window.speechSynthesis.getVoices()
     .filter((v) => v.lang.replace('_', '-').startsWith('en') && !NOVELTY_VOICES.test(v.name));
   // On-device voices don't cut off after 15 seconds the way Chrome's online ones do.

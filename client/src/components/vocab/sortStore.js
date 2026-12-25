@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { openAccountStores } from './accountStore';
 import { merge } from './outbox';
 import wordChanges from './wordChanges';
 
@@ -21,6 +22,7 @@ export function setSortOwner(userId) {
   if (userId === owner) return;
   owner = userId;
   wordChanges.open(userId);
+  openAccountStores(userId);
   session = null;
   const saved = owner === null ? null : read();
   if (saved) setSession(saved); else listeners.forEach((l) => l());

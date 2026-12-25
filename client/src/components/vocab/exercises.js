@@ -14,7 +14,7 @@ import { MULTI_WORD, plain, shortGeorgian, shuffle } from './words.js';
  * choosing or spelling a word doesn't prove it can be remembered.
  */
 const OPTIONS = 4;
-const PAIRS = 5;
+export const PAIRS = 5;
 const SENTENCE_WORDS = [4, 13];
 const LETTERS = [4, 14];
 
@@ -60,7 +60,7 @@ const english = (item) => item.displayWord;
 const georgian = (item) => shortGeorgian(item.georgian);
 const ka = (item) => ({ prompt: withoutWord(georgian(item), item.displayWord), promptLang: 'ka' });
 
-const MAKERS = {
+export const MAKERS = {
   intro: (word) => ({ kind: 'intro', word }),
   repeat: (word) => ({ kind: 'intro', word, autoPlay: true }),
   card: (word) => ({ kind: 'card', word, front: 'en', recall: 'Flashcard' }),
@@ -69,14 +69,21 @@ const MAKERS = {
   word: (word, set) => choose(word, set, { ask: 'Which word is it?', ...ka(word.item), right: word.item.displayWord, text: english }),
   definition: (word, set) => word.item.definition && choose(word, set, { ask: 'Which word is this?', prompt: withoutWord(word.item.definition, word.item.displayWord), promptLang: 'en', right: word.item.displayWord, text: english }),
   type: (word) => ({ kind: 'type', word, ask: 'Say it in English', ...ka(word.item), definition: withoutWord(word.item.definition ?? '', word.item.displayWord), answer: word.item.displayWord, recall: 'TypeWord' }),
-  gap: (word) => {
-    const [gap] = shuffle(word.gaps);
-    return gap && { kind: 'type', word, ask: 'Complete the sentence', prompt: gap.text, promptLang: 'en', georgian: gap.georgian, answer: gap.answer, recall: 'FillGap' };
-  },
+  gap: (word) => typedGap(word, shuffle(word.gaps)[0]),
+  /** A sentence the learner hasn't been shown with the word: passing it takes more than remembering the example. */
+  newGap: (word) => word.gaps.length > 1 ? { ...typedGap(word, word.gaps[1]), ask: 'Complete a new sentence', isNewContext: true } : null,
+  firstGap: (word) => typedGap(word, word.gaps[0]),
   context: (word, set) => {
     const [gap] = shuffle(word.gaps);
     return gap && choose(word, set, { ask: 'Which word fits?', prompt: gap.text, promptLang: 'en', georgian: gap.georgian, right: word.item.displayWord, text: english });
   },
+  /** "___ rain" for "heavy": the words that naturally go together. */
+  phrase: (word, set) => {
+    const own = plain(word.item.displayWord);
+    const [phrase] = shuffle((word.phrases ?? []).filter((p) => words(p.displayWord).includes(own) && plain(p.displayWord) !== own));
+    return phrase && choose(word, set, { ask: 'Complete the natural combination', prompt: phrase.displayWord.split(' ').map((p) => (plain(p) === own ? '___' : p)).join(' '), promptLang: 'en', georgian: shortGeorgian(phrase.georgian), full: phrase.displayWord, right: word.item.displayWord, text: english });
+  },
+  register: (word) => word.register && { kind: 'choose', word, ask: 'Where does it belong?', prompt: word.examples[0]?.englishText ?? word.item.displayWord, promptLang: 'en', definition: word.item.displayWord, right: word.register === 'Formal' ? 'Formal: a letter, a contract, a speech' : 'Informal: friends, chat, family', options: ['Formal: a letter, a contract, a speech', 'Informal: friends, chat, family'], lang: 'en' },
   synonym: (word, set) => relation(word, set, 'synonyms', 'Which word means almost the same?'),
   antonym: (word, set) => relation(word, set, 'antonyms', 'Which word means the opposite?'),
   phrasal: (word, set) => word.item.partOfSpeech === 'PhrasalVerb' ? expression(word, set) : null,
@@ -95,6 +102,8 @@ const MAKERS = {
   spell: (word) => ({ kind: 'type', word, ask: 'Write what you hear', say: word.item.displayWord, listenOnly: true, answer: word.item.displayWord }),
   write: (word) => ({ kind: 'write', word, ask: 'Write your own sentence' }),
 };
+
+const typedGap = (word, gap) => gap && { kind: 'type', word, ask: 'Complete the sentence', prompt: gap.text, promptLang: 'en', georgian: gap.georgian, answer: gap.answer, recall: 'FillGap' };
 
 function relation(word, set, key, ask) {
   const [right] = shuffle(word[key]);
@@ -126,10 +135,15 @@ function mixed(parts) {
 }
 
 /** @returns the first of these question kinds that this word has what it takes for */
-const firstOf = (kinds, word, set) => { for (const kind of kinds) { const q = MAKERS[kind](word, set); if (q) return q; } return null; };
+export const firstOf = (kinds, word, set) => { for (const kind of kinds) { const q = MAKERS[kind](word, set); if (q) return q; } return null; };
+/** The same, from the first example only, so that the others stay new for a later check. */
+export const firstSeen = (kinds, word, set) => {
+  const q = firstOf(kinds, { ...word, examples: word.examples.slice(0, 1), gaps: word.gaps.slice(0, 1) }, set);
+  return q && { ...q, word, ...(q.kind === 'intro' && { examples: 1 }) };
+};
 const each = (kind) => (set) => set.words.map((w) => MAKERS[kind](w, set)).filter(Boolean);
 
-function matchRounds(set) {
+export function matchRounds(set) {
   const rounds = [];
   const waiting = [...set.words];
   while (waiting.length) {
@@ -167,6 +181,17 @@ export const ACTIVITIES = {
   battle: {
     name: 'Difficult Words Battle', about: 'Beat every word three ways', group: 'Recall', recall: true, untilRight: true,
     make: (set) => [...each('meaning')(set), ...shuffle(set.words.map((w) => firstOf(['gap', 'type'], w, set))), ...shuffle(each('type')(set))],
+  },
+  trainer: {
+    name: 'Context trainer', about: 'Each word in several sentences, ending with one of your own', group: 'Use', recall: true,
+    make: (set) => [
+      ...set.words.map((w) => firstSeen(['intro'], w, set)),
+      ...shuffle(set.words.map((w) => firstSeen(['context'], w, set))),
+      ...shuffle(set.words.map((w) => firstOf(['newGap', 'firstGap', 'type'], w, set))),
+      ...shuffle(set.words.flatMap((w) => [firstOf(['phrase', 'collocation', 'phrasal'], w, set), MAKERS.register(w)])),
+      ...shuffle(set.words.map((w) => firstSeen(['sentence'], w, set))),
+      ...set.words.map((w) => MAKERS.write(w)),
+    ],
   },
   sentence: { name: 'Build the sentence', about: 'Put the words in order', group: 'Use', make: each('sentence') },
   context: { name: 'Choose by context', about: 'Which word fits the sentence?', group: 'Use', make: each('context') },

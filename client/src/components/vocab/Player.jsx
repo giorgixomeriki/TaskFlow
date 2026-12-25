@@ -5,6 +5,9 @@ import { ACTIVITIES } from './exercises';
 import Highlight from './Highlight';
 import { IconButton } from './Icon';
 import useKeys from './useKeys';
+import { missedWords } from './learnStores';
+import { updateMissed } from './sessions';
+import { usePrefs } from './usePrefs';
 import { useStudio } from './VocabularyStudio';
 import { messageOf, plain, plural, shortGeorgian, whenText } from './words';
 
@@ -28,6 +31,13 @@ function Prompt({ question }) {
   );
 }
 
+/** What the learner wrote to remember the word by. */
+function OwnNote({ item }) {
+  const [{ hideNotes }] = usePrefs();
+  const note = item.progress?.personalNote;
+  return note && !hideNotes ? <p className="vs-note">{note}</p> : null;
+}
+
 function Intro({ question, onDone }) {
   const { say } = useStudio();
   const { item, examples, memoryTip } = question.word;
@@ -41,13 +51,14 @@ function Intro({ question, onDone }) {
         {item.ipa && <p className="vs-muted">{item.ipa}</p>}
         <p style={{ fontSize: '1.15rem' }} lang="ka">{shortGeorgian(item.georgian)}</p>
         <p className="vs-muted" lang="en">{item.definition}</p>
-        {examples.slice(0, 2).map((e) => (
+        {examples.slice(0, question.examples ?? 2).map((e) => (
           <div key={e.englishText} className="vs-row">
             <div className="vs-grow"><p lang="en"><Highlight text={e.englishText} search={item.displayWord} /></p><p className="vs-muted" lang="ka">{e.georgianTranslation}</p></div>
             <IconButton icon="sound" label="Say this sentence" onClick={() => say(e.englishText)} />
           </div>
         ))}
         {memoryTip && <p className="vs-muted">{memoryTip}</p>}
+        <OwnNote item={item} />
       </div>
       {question.autoPlay && <p className="vs-muted">Say it aloud after the voice, then play it again and compare.</p>}
       <button type="button" className="vs-btn is-primary is-large" onClick={() => onDone(null)}>Next</button>
@@ -61,7 +72,7 @@ function Card({ question, submit, onDone }) {
   const [busy, setBusy] = useState(false);
   const { item, examples } = question.word;
   const turn = () => { setTurned(true); say(item.displayWord); };
-  const rate = async (rating) => { if (busy) return; setBusy(true); const result = await submit({ rating }); setBusy(false); if (result) onDone(rating !== 'Again', result); };
+  const rate = async (rating) => { if (busy) return; setBusy(true); const result = await submit({ rating }); setBusy(false); if (result) onDone(rating !== 'Again', result, rating === 'Hard'); };
   useKeys((key) => (!turned && (key === ' ' || key === 'Enter') ? turn() ?? true : turned && RATES[key - 1] ? rate(RATES[key - 1][0]) && true : undefined));
   return (
     <>
@@ -85,7 +96,7 @@ function Card({ question, submit, onDone }) {
 function Choose({ question, onAnswer, done, quick }) {
   const { say } = useStudio();
   const [picked, setPicked] = useState(null);
-  const pick = (option) => { if (picked || done) return; setPicked(option); if (!quick && question.lang === 'en') say(question.word.item.displayWord); onAnswer(option === question.right); };
+  const pick = (option) => { if (picked || done) return; setPicked(option); if (!quick && question.lang === 'en' && !question.isAboutText) say(question.word.item.displayWord); onAnswer(option === question.right); };
   useKeys((key) => (question.options[key - 1] && !picked ? pick(question.options[key - 1]) ?? true : undefined));
   return (
     <>
@@ -98,6 +109,7 @@ function Choose({ question, onAnswer, done, quick }) {
           </button>
         ))}
       </div>
+      {!quick && !picked && <button type="button" className="vs-btn is-plain" style={{ alignSelf: 'flex-start' }} onClick={() => pick('?')}>I don’t know</button>}
     </>
   );
 }
@@ -116,7 +128,7 @@ function Type({ question, submit, onAnswer, done }) {
     const right = plain(response) === plain(question.answer);
     const result = question.recall ? await submit({ response, hintUsed: hint > 0 }) : { isCorrect: right };
     setBusy(false);
-    if (result) { say(question.word.item.displayWord); onAnswer(result.isCorrect, result); }
+    if (result) { say(question.word.item.displayWord); onAnswer(result.isCorrect, result, hint > 0); }
   };
   return (
     <>
@@ -235,7 +247,9 @@ function Verdict({ question, answer, onNext }) {
     <div className={`vs-verdict ${isCorrect ? 'is-good' : 'is-bad'}`} role="status">
       <strong className={isCorrect ? 'vs-good' : 'vs-bad'}>{isCorrect ? 'Right' : result?.isAlmost ? 'Almost: check the spelling' : 'Not this time'}</strong>
       {!isCorrect && <p>The answer is <b lang="en">{question.full ?? question.right ?? question.answer}</b>{question.join === ' ' && <span className="vs-muted">. Another order can also be right.</span>}</p>}
-      <p><b lang="en">{item.displayWord}</b> <span lang="ka">{shortGeorgian(item.georgian)}</span></p>
+      {question.why && <p>{question.why}</p>}
+      {!question.isAboutText && item.georgian && <p><b lang="en">{item.displayWord}</b> <span lang="ka">{shortGeorgian(item.georgian)}</span></p>}
+      {!isCorrect && <OwnNote item={item} />}
       {next && <p className="vs-muted">Next review {whenText(next)}</p>}
       <button ref={button} type="button" className="vs-btn is-primary is-large" style={{ alignSelf: 'flex-start', marginTop: 6 }} onClick={onNext}>Continue</button>
     </div>
@@ -244,17 +258,23 @@ function Verdict({ question, answer, onNext }) {
 
 /**
  * Plays a list of questions. Missed ones come back at the end.
- * @param {{onFinish: (result: {right: Set<string>, missed: Set<string>, answered: number, correct: number, scheduled: number}) => void}} props
+ * @param {{
+ *   activity?: string, name?: string, seconds?: number,
+ *   saved?: object, onProgress?: (saved: object) => void,
+ *   onFinish: (result: {right: Set<string>, missed: Set<string>, unsure: Set<string>, answered: number, correct: number, scheduled: number}) => void
+ * }} props `seconds` limits the whole session. With `onProgress` it can be left and continued from what was given there.
  */
-export default function Player({ activity, questions, onFinish, onQuit }) {
-  const { endless, untilRight, name } = ACTIVITIES[activity];
+export default function Player({ activity, name: title, seconds, questions, saved, onProgress, onFinish, onQuit }) {
+  const { endless, untilRight, name } = ACTIVITIES[activity] ?? { name: title };
+  const limit = endless ? SPRINT_SECONDS : seconds;
   const { speech } = useStudio();
-  const [queue, setQueue] = useState(questions);
-  const [at, setAt] = useState(0);
+  const [queue, setQueue] = useState(() => saved?.queue.map((i) => questions[i]) ?? questions);
+  const [at, setAt] = useState(saved?.at ?? 0);
   const [answer, setAnswer] = useState(null);
   const [error, setError] = useState('');
-  const [secondsLeft, setSecondsLeft] = useState(SPRINT_SECONDS);
-  const tally = useRef({ results: new Map(), answered: 0, correct: 0, scheduled: 0 });
+  const [secondsLeft, setSecondsLeft] = useState(saved?.secondsLeft ?? limit);
+  const tally = useRef(null);
+  tally.current ??= { answered: 0, correct: 0, scheduled: 0, firstMissed: 0, ...saved?.tally, results: new Map(saved?.tally.results), unsure: new Set(saved?.tally.unsure) };
   const repeats = useRef(new Map());
   const startedAt = useRef(Date.now());
   const finished = useRef(false);
@@ -266,15 +286,25 @@ export default function Player({ activity, questions, onFinish, onQuit }) {
     speech.stop();
     const { results, ...rest } = tally.current;
     const ids = [...results];
-    onFinish({ ...rest, right: new Set(ids.filter(([, ok]) => ok).map(([id]) => id)), missed: new Set(ids.filter(([, ok]) => !ok).map(([id]) => id)) });
+    const result = { ...rest, right: new Set(ids.filter(([, ok]) => ok).map(([id]) => id)), missed: new Set(ids.filter(([, ok]) => !ok).map(([id]) => id)) };
+    missedWords.set(updateMissed(missedWords.get(), result));
+    onFinish(result);
   }, [onFinish, speech]);
 
   useEffect(() => {
-    if (!endless) return undefined;
+    if (!limit) return undefined;
     const timer = setInterval(() => setSecondsLeft((s) => s - 1), 1000);
     return () => clearInterval(timer);
-  }, [endless]);
-  useEffect(() => { if (secondsLeft <= 0) finish(); }, [secondsLeft, finish]);
+  }, [limit]);
+  useEffect(() => { if (secondsLeft <= 0 || !question) finish(); }, [secondsLeft, question, finish]);
+
+  // An answered question isn't asked again after a reload.
+  const isAnswered = !!answer;
+  useEffect(() => {
+    if (!onProgress || finished.current) return;
+    const { results, unsure, ...rest } = tally.current;
+    onProgress({ at: isAnswered ? at + 1 : at, queue: queue.map((q) => questions.indexOf(q)), secondsLeft, tally: { ...rest, results: [...results], unsure: [...unsure] } });
+  }, [at, queue, isAnswered]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** A word missed once stays missed, however the repeat goes. */
   const count = (wordId, isCorrect) => {
@@ -290,25 +320,32 @@ export default function Player({ activity, questions, onFinish, onQuit }) {
     if (at + 1 < last.length) setAt(at + 1); else if (endless) setAt(0); else finish();
   }, [at, queue, endless, finish]);
 
-  const settle = (isCorrect, result) => {
+  const settle = (isCorrect, result, isUnsure) => {
+    if (isUnsure) tally.current.unsure.add(question.word.item.id);
     if (isCorrect !== null) {
       count(question.word.item.id, isCorrect);
       if (result?.isScheduled) tally.current.scheduled += 1;
     }
     if (isCorrect !== false || endless) return queue;
     const times = repeats.current.get(question) ?? 0;
+    if (times === 0 && at < questions.length) tally.current.firstMissed += 1;
     if (!untilRight && times >= MAX_REPEATS) return queue;
     repeats.current.set(question, times + 1);
     const longer = [...queue, question];
     setQueue(longer);
     return longer;
   };
-  const onAnswer = (isCorrect, result) => {
-    settle(isCorrect, result);
+  const onAnswer = (isCorrect, result, isUnsure) => {
+    settle(isCorrect, result, isUnsure);
     setAnswer({ isCorrect, result });
     if (endless) setTimeout(() => next(), AUTO_NEXT_MS);
   };
-  const onDone = (isCorrect, result) => next(settle(isCorrect, result));
+  const slipped = useRef(null);
+  const onWord = (wordId, isCorrect) => {
+    count(wordId, isCorrect);
+    if (!isCorrect && slipped.current !== question) { slipped.current = question; tally.current.firstMissed += 1; }
+  };
+  const onDone = (isCorrect, result, isUnsure) => next(settle(isCorrect, result, isUnsure));
 
   const submit = async (body) => {
     setError('');
@@ -330,13 +367,14 @@ export default function Player({ activity, questions, onFinish, onQuit }) {
     <div className="vs-play">
       <div>
         <div className="vs-row">
-          <IconButton icon="close" label="Stop practising" onClick={tally.current.answered ? finish : onQuit} />
+          <IconButton icon="close" label="Stop practising" onClick={tally.current.answered && !onProgress ? finish : onQuit} />
           <div className="vs-grow vs-bar" role="progressbar" aria-label={name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(endless ? (100 * secondsLeft) / SPRINT_SECONDS : (100 * at) / queue.length)}>
             <i style={{ width: `${endless ? (100 * secondsLeft) / SPRINT_SECONDS : (100 * at) / queue.length}%` }} />
           </div>
-          <span className="vs-muted" style={{ fontVariantNumeric: 'tabular-nums' }}>{endless ? `${Math.max(0, secondsLeft)} s, ${tally.current.correct} right` : beaten ? `${beaten[0]} of ${beaten[1]} beaten` : `${at + 1} of ${queue.length}`}</span>
+          <span className="vs-muted" style={{ fontVariantNumeric: 'tabular-nums' }}>{endless ? `${Math.max(0, secondsLeft)} s, ${tally.current.correct} right` : beaten ? `${beaten[0]} of ${beaten[1]} beaten` : `${seconds ? `${Math.floor(secondsLeft / 60)}:${String(Math.max(0, secondsLeft % 60)).padStart(2, '0')}, ` : ''}${at + 1} of ${queue.length}`}</span>
         </div>
-        <View key={at + (question.word?.item.id ?? '') + repeats.current.size} question={question} submit={submit} onAnswer={onAnswer} onDone={onDone} onWord={count} done={answer} quick={endless} />
+        {question.stage && <p className="vs-stage-name">{question.stage}</p>}
+        <View key={at + (question.word?.item.id ?? '') + repeats.current.size} question={question} submit={submit} onAnswer={onAnswer} onDone={onDone} onWord={onWord} done={answer} quick={endless} />
         {error && <ErrorBox message={error} />}
         {answer && !endless && <Verdict question={question} answer={answer} onNext={() => next()} />}
       </div>
@@ -345,7 +383,7 @@ export default function Player({ activity, questions, onFinish, onQuit }) {
 }
 
 /** What came out of it, and what to do next. */
-export function Results({ activity, isCheck, result, words, onAgain, onMissed, onSetup, onOpenWord }) {
+export function Results({ activity, isCheck, result, words, againLabel = 'Next words', setupLabel = 'Change activity', children, onAgain, onMissed, onSetup, onOpenWord }) {
   const { notify, refresh, change } = useStudio();
   const [relearning, setRelearning] = useState(false);
   const [added, setAdded] = useState(false);
@@ -365,7 +403,8 @@ export function Results({ activity, isCheck, result, words, onAgain, onMissed, o
       <div className="vs-stack">
         <h1 className="vs-title">{activity === 'sprint' ? `${result.correct} right in a minute` : result.answered === 0 ? 'Done' : missed.length === 0 ? 'All right the first time' : `${result.right.size} of ${result.right.size + result.missed.size} words right the first time`}</h1>
         {best !== null && <p className="vs-muted">{result.correct > best ? 'Your best so far.' : `Your best is ${best}.`}</p>}
-        <p className="vs-muted">{result.scheduled > 0 ? `${result.scheduled} ${result.scheduled === 1 ? 'word has' : 'words have'} a new review date.` : ACTIVITIES[activity].recall ? 'None of these words were due, so their review dates stay the same.' : 'This activity doesn’t change review dates.'}</p>
+        <p className="vs-muted">{result.scheduled > 0 ? `${result.scheduled} ${result.scheduled === 1 ? 'word has' : 'words have'} a new review date.` : (ACTIVITIES[activity]?.recall ?? true) ? 'None of these words were due, so their review dates stay the same.' : 'This activity doesn’t change review dates.'}</p>
+        {children}
         {missed.length > 0 && (
           <section className="vs-card">
             <h2 className="vs-h2">To look at again</h2>
@@ -375,9 +414,9 @@ export function Results({ activity, isCheck, result, words, onAgain, onMissed, o
         <div className="vs-row">
           {missed.length > 0 && <button type="button" className="vs-btn is-primary is-large" onClick={() => onMissed(missed.map((w) => w.item.id))}>Practise these again</button>}
           {isCheck && missed.length > 0 && !relearning && <button type="button" className="vs-btn is-large" onClick={() => { setRelearning(true); change(missed.map((w) => w.item), { status: 'Learning', inMyWords: true }, `${plural(missed.length, 'word')} to learn again`); }}>Learn {missed.length === 1 ? 'it' : `these ${missed.length}`} again</button>}
-          {!isCheck && fresh.length > 0 && !added && activity !== 'learn' && fresh.length <= 100 && <button type="button" className="vs-btn is-large" onClick={add}>Add {fresh.length} new to My Words</button>}
-          <button type="button" className={`vs-btn is-large${missed.length ? '' : ' is-primary'}`} onClick={onAgain}>Next words</button>
-          <button type="button" className="vs-btn is-plain is-large" onClick={onSetup}>Change activity</button>
+          {!isCheck && fresh.length > 0 && !added && !['learn', 'day'].includes(activity) && fresh.length <= 100 && <button type="button" className="vs-btn is-large" onClick={add}>Add {fresh.length} new to My Words</button>}
+          <button type="button" className={`vs-btn is-large${missed.length ? '' : ' is-primary'}`} onClick={onAgain}>{againLabel}</button>
+          <button type="button" className="vs-btn is-plain is-large" onClick={onSetup}>{setupLabel}</button>
         </div>
         {added && <p role="status">Added. Their reviews start today.</p>}
       </div>

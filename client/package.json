@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "e2e": "node e2e/english.e2e.mjs",
     "e2e:vocabulary": "node e2e/vocabulary.e2e.mjs",
-    "test": "node --test src/components/vocab/exercises.test.js src/components/vocab/sorting.test.js src/components/vocab/outbox.test.js"
+    "e2e:learning": "node e2e/vocabulary-learning.e2e.mjs",
+    "test": "node --test src/components/vocab/exercises.test.js src/components/vocab/sorting.test.js src/components/vocab/outbox.test.js src/components/vocab/sessions.test.js"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

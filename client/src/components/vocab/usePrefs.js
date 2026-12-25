@@ -2,7 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 
 const KEY = 'vocab-prefs';
 const RECENT_KEY = 'vocab-recent';
-const DEFAULTS = { view: 'compact', hideGeorgian: false, autoPlay: false, accent: 'US', rate: 0.95, theme: 'dark', sortGeorgian: false };
+const DEFAULTS = { view: 'compact', hideGeorgian: false, autoPlay: false, accent: 'US', rate: 0.95, theme: 'dark', sortGeorgian: false, minutes: 15, newPerDay: 10, hideNotes: false };
 
 const listeners = new Set();
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };

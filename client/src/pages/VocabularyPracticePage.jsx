@@ -45,6 +45,13 @@ function Setup({ setup }) {
     <div className="vs-page is-wide">
       <div className="vs-stack">
         <h1 className="vs-title">Practice</h1>
+        {mode !== 'Selected' && (
+          <div className="vs-choices">
+            <Link to={`${HOME}/today`} className="vs-option">Today’s session<small>Reviews, new words and a final check, chosen for you</small></Link>
+            <Link to={`${HOME}/marathon`} className="vs-option">Marathon<small>10 to 100 mixed questions</small></Link>
+            <Link to={`${HOME}/listen`} className="vs-option">Walk and listen<small>Hands-free: hear words, meanings and examples</small></Link>
+          </div>
+        )}
         {mode === 'Selected' ? (
           <div className="vs-row"><p>{plural(wordIds.length, 'chosen word')}</p><button type="button" className="vs-btn is-plain" onClick={() => set({ mode: null }, { state: null })}>Choose other words</button></div>
         ) : (

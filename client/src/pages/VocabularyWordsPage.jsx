@@ -6,6 +6,7 @@ import Icon, { IconButton } from '../components/vocab/Icon';
 import Rail from '../components/vocab/Rail';
 import SearchBox from '../components/vocab/SearchBox';
 import useLibrary from '../components/vocab/useLibrary';
+import { isFresh, running } from '../components/vocab/learnStores';
 import { usePrefs } from '../components/vocab/usePrefs';
 import { useStudio } from '../components/vocab/VocabularyStudio';
 import WordList from '../components/vocab/WordList';
@@ -22,14 +23,17 @@ const KEYS = [['/', 'Search'], ['↑ ↓', 'Previous or next word in the list'],
 function Today() {
   const navigate = useNavigate();
   const { overview } = useStudio();
+  const [prefs] = usePrefs();
+  const started = running.use();
   if (!overview) return null;
-  const { due, newWords, difficult, notAssessed } = overview;
+  const { due, difficult, notAssessed } = overview;
+  const day = isFresh(started.day) ? started.day : null;
   const start = (query) => navigate(`${HOME}/practice?${query}&start=1`);
   return (
     <div className="vs-today">
+      <button type="button" className="is-main" onClick={() => navigate(`${HOME}/today?start=1`)}><strong>{day ? 'Continue today’s session' : 'Start today’s session'}</strong><span>{day ? `${day.progress?.at ?? 0} of ${day.progress?.queue.length ?? day.questions.length} done` : `${prefs.minutes} minutes, chosen for you`}</span></button>
       <button type="button" disabled={due === 0} onClick={() => start('mode=Review&size=20')}><strong>{due === 0 ? 'No reviews due' : `Review ${plural(due, 'word')}`}</strong><span>{due === 0 ? 'You’re up to date' : 'Before you forget them'}</span></button>
       {notAssessed > 0 && <button type="button" onClick={() => navigate(`${HOME}/sort`)}><strong>Quick sort</strong><span>{plural(notAssessed, 'word')} not assessed</span></button>}
-      <button type="button" onClick={() => start(`mode=New&size=${newWords.count}`)} title={newWords.reason}><strong>Learn {newWords.count} new words</strong><span>Near your level</span></button>
       {difficult > 0 && <button type="button" onClick={() => start('mode=Difficult&size=10&activity=battle')}><strong>{plural(difficult, 'difficult word')}</strong><span>Take them on</span></button>}
     </div>
   );
@@ -266,10 +270,7 @@ export default function VocabularyWordsPage() {
   const collectResult = async () => {
     try { setDialog({ ids: await getLibraryIds(filter, MAX_COLLECTION), all: true }); } catch (err) { notify(messageOf(err, 'The words could not be loaded. Please try again.')); }
   };
-  const listen = () => {
-    const words = picked.map((wordId) => itemAt(indexOf(wordId))).filter(Boolean);
-    say(words.flatMap((w) => [{ text: w.displayWord }, ...(w.exampleText ? [{ text: w.exampleText }] : [])]));
-  };
+  const listen = () => navigate(`${HOME}/listen`, { state: { wordIds: picked.slice(0, MAX_PRACTICE) } });
 
   const isHome = active.length === 0 && !filter.get('sort') && !selection;
 
@@ -295,7 +296,8 @@ export default function VocabularyWordsPage() {
             ))}
             {active.length > 0 && <button type="button" className="vs-btn is-plain" onClick={() => go(new URLSearchParams())}>Clear all</button>}
             <span className="vs-grow" />
-            {!isHome && total > 0 && !selection && <button type="button" className="vs-btn" onClick={practise}><Icon name="play" />Practise these</button>}
+            {!isHome && total > 0 && !selection && <button type="button" className="vs-btn" onClick={() => navigate(`${HOME}/today?${filter}`)}><Icon name="play" />Study these</button>}
+            {!isHome && total > 0 && !selection && <button type="button" className="vs-btn is-plain vs-wide" onClick={practise}>Other practice</button>}
             {!isHome && total > 0 && !selection && <button type="button" className="vs-btn" onClick={() => navigate(`${HOME}/sort?${filter}`)}>Quick sort</button>}
             {!isHome && total > 0 && !selection && <button type="button" className="vs-btn is-plain vs-wide" onClick={collectResult}>Add to collection</button>}
             <button type="button" className={`vs-btn${selection ? ' is-on' : ' is-plain'}`} onClick={() => (selection ? stopSelecting() : setSelection(new Set()))}>{selection ? 'Stop selecting' : 'Select'}</button>

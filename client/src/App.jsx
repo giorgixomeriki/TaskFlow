@@ -30,6 +30,12 @@ import VocabularyStudio        from './components/vocab/VocabularyStudio';
 import VocabularyWordsPage     from './pages/VocabularyWordsPage';
 import VocabularySortPage      from './pages/VocabularySortPage';
 import VocabularyPracticePage  from './pages/VocabularyPracticePage';
+import VocabularySessionPage from './pages/VocabularySessionPage';
+import VocabularyListenPage from './pages/VocabularyListenPage';
+import VocabularyExplorePage from './pages/VocabularyExplorePage';
+import WordFamiliesPage from './pages/WordFamiliesPage';
+import WordComparisonsPage from './pages/WordComparisonsPage';
+import WordStoriesPage from './pages/WordStoriesPage';
 import VocabularyCollectionsPage from './pages/VocabularyCollectionsPage';
 import VocabularyProgressPage  from './pages/VocabularyProgressPage';
 import VocabularyMatchingPage  from './pages/VocabularyMatchingPage';
@@ -88,6 +94,13 @@ export default function App() {
             <Route path=":id?" element={<VocabularyWordsPage />} />
             <Route path="sort" element={<VocabularySortPage />} />
             <Route path="practice" element={<VocabularyPracticePage />} />
+            <Route path="today" element={<VocabularySessionPage key="day" kind="day" />} />
+            <Route path="marathon" element={<VocabularySessionPage key="marathon" kind="marathon" />} />
+            <Route path="listen" element={<VocabularyListenPage />} />
+            <Route path="explore" element={<VocabularyExplorePage />} />
+            <Route path="explore/families/:key?" element={<WordFamiliesPage />} />
+            <Route path="explore/compare/:key?" element={<WordComparisonsPage />} />
+            <Route path="explore/stories/:key?" element={<WordStoriesPage />} />
             <Route path="collections" element={<VocabularyCollectionsPage />} />
             <Route path="progress" element={<VocabularyProgressPage />} />
           </Route>

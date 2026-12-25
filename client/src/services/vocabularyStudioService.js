@@ -67,6 +67,11 @@ export const studyWords = (wordIds) => data(englishApi.post('/vocabulary/my-word
 export const saveNote = (userVocabularyId, note) => data(englishApi.put(`/vocabulary/deck/${userVocabularyId}/note`, { note }));
 
 export const pickPracticeWords = (body) => data(englishApi.post('/vocabulary/practice', body));
+/** @param {{minutes: number, newPerDay: number, filter?: object, missedIds?: string[]}} body */
+export const planDay = (body) => data(englishApi.post('/vocabulary/practice/day', body));
+export const getFamilies = () => data(englishApi.get('/vocabulary/families'));
+export const getComparisons = () => data(englishApi.get('/vocabulary/comparisons'));
+export const getWordStories = () => data(englishApi.get('/vocabulary/word-stories'));
 export const answerWord = (id, answer) => data(englishApi.post(`/vocabulary/library/${id}/answers`, answer));
 
 export const createCollection = (name, wordIds = []) => data(englishApi.post('/vocabulary/collections', { name, wordIds }));

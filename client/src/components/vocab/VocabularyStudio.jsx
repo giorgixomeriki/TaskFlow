@@ -34,7 +34,7 @@ function Studio() {
   }, []);
 
   const refresh = useCallback(() => getStudio().then(setOverview).catch(() => {}), []); // extra information: the lists work without it
-  useEffect(() => { refresh(); }, [refresh, /\/(practice|sort)/.test(pathname)]);
+  useEffect(() => { refresh(); }, [refresh, /\/(practice|sort|today|marathon)/.test(pathname)]);
 
   /** @param {{label: string, run: () => void}} [action] */
   const notify = useCallback((message, action) => setToast({ message, action }), []);
@@ -90,7 +90,7 @@ function Studio() {
   const say = useCallback((text, rate) => speech.speak(text, { rate: rate ?? prefs.rate, accent: prefs.accent }), [speech.speak, prefs.rate, prefs.accent]);
   const value = useMemo(() => ({ overview, refresh, notify, say, speech, change, undoLast, watchWords }), [overview, refresh, notify, say, speech.speaking, change, undoLast, watchWords]);
 
-  const inWords = !/\/vocabulary\/(sort|practice|collections|progress)/.test(pathname);
+  const inWords = !/\/vocabulary\/(sort|practice|today|marathon|listen|explore|collections|progress)/.test(pathname);
   return (
     <StudioContext.Provider value={value}>
       <div ref={ref} className={`vs${prefs.hideGeorgian ? ' hides-ka' : ''}`} data-theme={prefs.theme}>
@@ -98,7 +98,8 @@ function Studio() {
           <nav className="vs-tabs" aria-label="Vocabulary">
             <NavLink to="/english/vocabulary" className={`vs-tab${inWords ? ' is-active' : ''}`}>Words</NavLink>
             <NavLink to="/english/vocabulary/sort" className={({ isActive }) => `vs-tab${isActive ? ' is-active' : ''}`}>Quick sort</NavLink>
-            <NavLink to="/english/vocabulary/practice" className={({ isActive }) => `vs-tab${isActive ? ' is-active' : ''}`}>Practice</NavLink>
+            <NavLink to="/english/vocabulary/practice" className={`vs-tab${/\/vocabulary\/(practice|today|marathon)/.test(pathname) ? ' is-active' : ''}`}>Practice</NavLink>
+            <NavLink to="/english/vocabulary/explore" className={`vs-tab${/\/vocabulary\/(explore|listen)/.test(pathname) ? ' is-active' : ''}`}>Explore</NavLink>
             <NavLink to="/english/vocabulary/collections" className={({ isActive }) => `vs-tab${isActive ? ' is-active' : ''}`}>Collections</NavLink>
             <NavLink to="/english/vocabulary/progress" className={({ isActive }) => `vs-tab${isActive ? ' is-active' : ''}`}>Progress</NavLink>
             <SaveState />

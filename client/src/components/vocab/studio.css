@@ -232,6 +232,30 @@ button.vs-tile:hover:not(:disabled) { border-color: var(--primary); }
 
 .vs-start { position: sticky; bottom: -57px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 0; background: var(--bg); border-top: 1px solid var(--border); }
 
+.vs-today button.is-main { background: #2563eb; border-color: #2563eb; color: #fff; }
+.vs-today button.is-main span { color: rgba(255, 255, 255, 0.88); }
+.vs-stage-name { font-size: 0.84rem; font-weight: 650; color: var(--primary-light); margin-bottom: -8px; }
+.vs-note { padding: 8px 12px; border-left: 3px solid var(--primary); background: var(--vs-tint); border-radius: 0 var(--radius-md) var(--radius-md) 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+a.vs-option:hover { border-color: var(--primary); }
+
+/* Explore: families, comparisons, stories, listening */
+.vs-forms { display: flex; flex-direction: column; }
+.vs-form-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px 0; border-top: 1px solid var(--border); }
+.vs-form-row:first-child { border-top: none; }
+.vs-form-row > input { width: 20px; height: 20px; margin-top: 4px; accent-color: #2563eb; flex-shrink: 0; }
+.vs-form-row b { font-size: 1.06rem; }
+.vs-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.vs-story { font-size: 1.08rem; line-height: 1.85; display: flex; flex-direction: column; gap: 14px; }
+.vs-story button { display: inline; font: inherit; border-bottom: 2px solid var(--primary); border-radius: 2px; }
+.vs-story button:hover, .vs-story button.is-on { background: var(--vs-tint); }
+.vs-wordbar { position: sticky; bottom: -57px; background: var(--surface); border: 1px solid var(--border-hover); border-radius: var(--radius-lg); padding: 14px 16px; }
+.vs-listen { min-height: 230px; display: flex; flex-direction: column; justify-content: center; gap: 10px; text-align: center; padding: 26px 20px; }
+.vs-listen h2 { font-size: clamp(1.7rem, 7cqi, 2.6rem); font-weight: 750; overflow-wrap: anywhere; }
+.vs-listen .is-later { visibility: hidden; }
+.vs-settings { display: flex; flex-direction: column; gap: 12px; }
+.vs-settings > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vs-settings > div > span:first-child { min-width: 118px; font-size: 0.9rem; color: var(--text-secondary); }
+
 /* Progress */
 .vs-stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .vs-stage strong { display: block; font-size: 1.6rem; font-weight: 700; }
@@ -286,6 +310,9 @@ a.vs-stage:hover { border-color: var(--primary); }
   .vs-status .vs-dot { width: 19px; height: 19px; }
   .vs-statuses button { min-height: 44px; }
   .vs-check { min-height: 40px; }
+  .vs-link { min-height: 40px; align-items: center; }
+  .vs-settings > div > span:first-child { min-width: 100%; }
+  .vs-wordbar { bottom: -41px; }
   .vs-sort { padding: 10px 12px 12px; gap: 9px; }
   .vs-sort-card { padding: 14px; gap: 12px; max-height: none; }
   .vs-decisions button { padding: 8px 11px; font-size: 0.9rem; }

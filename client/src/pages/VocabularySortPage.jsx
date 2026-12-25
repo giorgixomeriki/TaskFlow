@@ -133,6 +133,8 @@ function Setup({ unfinished, onContinue, onStart }) {
   );
 }
 
+const FIRST = 10; // new words in one go; more are hard to keep
+
 function Finished({ session, onMore, onSkipped }) {
   const navigate = useNavigate();
   const { counts, assessed, skipped, toLearn } = summary(session);
@@ -147,10 +149,11 @@ function Finished({ session, onMore, onSkipped }) {
         </div>
         {skipped.length > 0 && <p className="vs-muted">{plural(skipped.length, 'word')} skipped.</p>}
         <div className="vs-row">
-          <button type="button" className="vs-btn is-primary is-large" onClick={onMore}>Sort more words</button>
-          {toLearn.length > 0 && <button type="button" className="vs-btn is-large" onClick={() => navigate(`${HOME}/practice?mode=Selected&activity=learn&start=1`, { state: { wordIds: toLearn.slice(0, 10) } })}>Learn {toLearn.length > 10 ? 'the first 10' : plural(toLearn.length, 'word')} now</button>}
+          {toLearn.length > 0 && <button type="button" className="vs-btn is-primary is-large" onClick={() => navigate(`${HOME}/today?start=1`, { state: { wordIds: toLearn.slice(0, FIRST) } })}>Start learning {toLearn.length > FIRST ? `the first ${FIRST}` : plural(toLearn.length, 'word')}</button>}
+          <button type="button" className={`vs-btn is-large${toLearn.length ? '' : ' is-primary'}`} onClick={onMore}>Sort more words</button>
           {skipped.length > 0 && <button type="button" className="vs-btn is-large" onClick={() => onSkipped(skipped)}>Go through the skipped ones</button>}
         </div>
+        {toLearn.length > FIRST && <p className="vs-muted">The other {toLearn.length - FIRST} are in My Words and come first among the new words of your next sessions.</p>}
       </div>
     </div>
   );
