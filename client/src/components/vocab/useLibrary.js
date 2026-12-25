@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { browseLibrary } from '../../services/vocabularyStudioService';
+import wordChanges from './wordChanges';
 
 export const PAGE_SIZE = 50;
 
@@ -18,13 +19,14 @@ export default function useLibrary(filterKey, around) {
     const job = loading.current;
     if (job.key !== key || job.pages.has(page)) return;
     job.pages.add(page);
+    const since = Date.now();
     try {
       const result = await browseLibrary(key, { page, pageSize: PAGE_SIZE, around: target, signal: job.abort.signal });
       job.pages.add(result.page);
       setError(false);
       setList((old) => ({
         key,
-        pages: { ...(old.key === key ? old.pages : {}), [result.page]: result.items },
+        pages: { ...(old.key === key ? old.pages : {}), [result.page]: result.items.map((item) => wordChanges.withPending(item, since)) },
         total: result.totalCount, facets: result.facets, didYouMean: result.didYouMean,
         startIndex: old.key === key ? old.startIndex : result.aroundIndex,
       }));
@@ -65,9 +67,9 @@ export default function useLibrary(filterKey, around) {
   }, [list.pages]);
 
   /** Shows a change at once and in place: a word that no longer fits the filter stays until the list is reloaded, so nothing jumps. */
-  const patch = useCallback((ids, change) => setList((old) => ({
+  const patch = useCallback((byId, change) => setList((old) => ({
     ...old,
-    pages: Object.fromEntries(Object.entries(old.pages).map(([page, items]) => [page, items.map((item) => (ids.includes(item.id) ? { ...item, ...(typeof change === 'function' ? change(item) : change) } : item))])),
+    pages: Object.fromEntries(Object.entries(old.pages).map(([page, items]) => [page, items.map((item) => (byId.has(item.id) ? { ...item, ...change(item, byId.get(item.id)) } : item))])),
   })), []);
 
   /** After a large change: the pages around a row again, without moving the list. */

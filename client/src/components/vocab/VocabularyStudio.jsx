@@ -2,8 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import EnglishConnectGate from '../EnglishConnectGate';
 import useSpeech from '../../hooks/useSpeech';
-import { getStudio, setWordStates } from '../../services/vocabularyStudioService';
+import { getStudio } from '../../services/vocabularyStudioService';
+import { reverse } from './outbox';
+import SaveState from './SaveState';
 import { usePrefs } from './usePrefs';
+import wordChanges from './wordChanges';
 import { messageOf } from './words';
 import './studio.css';
 
@@ -44,47 +47,44 @@ function Studio() {
   // ---- Changing words: status, My Words, pause ----
   const watchers = useRef(new Set());
   const watchWords = useCallback((watcher) => { watchers.current.add(watcher); return () => watchers.current.delete(watcher); }, []);
-  const saving = useRef(Promise.resolve()); // one at a time, so quick changes to a word arrive in order
-  const waiting = useRef(new Map());
+  const tell = useCallback((news) => watchers.current.forEach((w) => w(news)), []);
   const lastUndo = useRef(null);
-  const timer = useRef(null);
-  const send = useCallback((words) => {
-    const count = (by) => words.forEach(({ id }) => waiting.current.set(id, (waiting.current.get(id) ?? 0) + by));
-    count(1);
-    const work = saving.current.then(() => setWordStates(words)).then((result) => {
-      count(-1);
-      const items = Object.fromEntries(Object.entries(result.items).filter(([id]) => !waiting.current.get(id))); // a newer change is still on its way
-      watchers.current.forEach((w) => w({ items, isLarge: words.length > 0 && Object.keys(result.items).length === 0 }));
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => { refresh(); watchers.current.forEach((w) => w({ settled: true })); }, REFRESH_MS);
-      return result;
-    }, (error) => { count(-1); throw error; });
-    saving.current = work.catch(() => {});
-    return work;
-  }, [refresh]);
+  useEffect(() => {
+    let timer = null;
+    const stop = wordChanges.onSaved((news) => {
+      tell(news);
+      clearTimeout(timer);
+      timer = setTimeout(() => { refresh(); tell({ settled: true }); }, REFRESH_MS);
+    });
+    return () => { stop(); clearTimeout(timer); };
+  }, [refresh, tell]);
 
   /**
    * Shows a change at once, saves it, and offers to undo it.
    * @param {object[]} words list entries, or only ids for words that aren't loaded
-   * @param {{status?: string, inMyWords?: boolean, isPaused?: boolean}} edit
+   * @param {{status?: string, inMyWords?: boolean, isPaused?: boolean, isSaved?: boolean}} edit
+   * @param {string} [message] none: no notice, and no undo
    */
   const change = useCallback(async (words, edit, message) => {
-    const ids = words.map((w) => w.id ?? w);
-    watchers.current.forEach((w) => w({ ids, edit }));
-    const saved = send(ids.map((id) => ({ id, ...edit })));
-    const undo = () => {
-      lastUndo.current = null;
-      saved.then((r) => send(r.before)).then(() => notify('Undone')).catch(() => notify('That couldn’t be undone. Please try again.', { label: 'Undo', run: undo }));
-    };
-    lastUndo.current = undo;
-    notify(message, { label: 'Undo', run: undo });
-    try { return await saved; } catch (err) {
-      if (lastUndo.current === undo) lastUndo.current = null;
-      notify(messageOf(err, 'That wasn’t saved. Please try again.'));
-      watchers.current.forEach((w) => w({ items: Object.fromEntries(words.filter((x) => x.id).map((x) => [x.id, x])), isLarge: words.some((x) => !x.id) }));
-      return null;
+    const apply = (changes, options) => { tell({ changes }); return wordChanges.add(changes, options); };
+    const failed = (err) => { notify(messageOf(err, 'That wasn’t saved. Please try again.')); tell({ isLarge: true }); return null; };
+    const isLoaded = words.every((w) => w.id);
+    const saved = apply(words.map((w) => ({ id: w.id ?? w, ...edit })), { isWhole: !isLoaded });
+    if (message) {
+      const undo = async () => {
+        lastUndo.current = null;
+        try {
+          const before = isLoaded ? words.map((w) => reverse(w, edit)) : (await saved).before;
+          const undone = apply(before);
+          notify('Undone');
+          await undone;
+        } catch (err) { failed(err); }
+      };
+      lastUndo.current = undo;
+      notify(message, { label: 'Undo', run: undo });
     }
-  }, [send, notify]);
+    try { return await saved; } catch (err) { lastUndo.current = null; return failed(err); }
+  }, [notify, tell]);
   const undoLast = useCallback(() => { if (lastUndo.current) { setToast(null); lastUndo.current(); } }, []);
 
   const say = useCallback((text, rate) => speech.speak(text, { rate: rate ?? prefs.rate, accent: prefs.accent }), [speech.speak, prefs.rate, prefs.accent]);
@@ -101,6 +101,7 @@ function Studio() {
             <NavLink to="/english/vocabulary/practice" className={({ isActive }) => `vs-tab${isActive ? ' is-active' : ''}`}>Practice</NavLink>
             <NavLink to="/english/vocabulary/collections" className={({ isActive }) => `vs-tab${isActive ? ' is-active' : ''}`}>Collections</NavLink>
             <NavLink to="/english/vocabulary/progress" className={({ isActive }) => `vs-tab${isActive ? ' is-active' : ''}`}>Progress</NavLink>
+            <SaveState />
           </nav>
         </header>
         <Outlet />

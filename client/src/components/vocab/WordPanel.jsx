@@ -6,6 +6,7 @@ import { CollectionDialog, OwnWordDialog } from './Dialogs';
 import Highlight from './Highlight';
 import { IconButton } from './Icon';
 import { StatusButtons } from './Status';
+import wordChanges from './wordChanges';
 import { usePrefs } from './usePrefs';
 import { useStudio } from './VocabularyStudio';
 import { TYPES, messageOf, plural, topicName, whenText } from './words';
@@ -86,8 +87,10 @@ export default function WordPanel({ id, listed, position, total, search, onPrevi
   wanted.current = id;
   const load = useCallback(async () => {
     setError('');
+    const since = Date.now();
     try {
       const result = await getLibraryWord(id);
+      result.item = wordChanges.withPending(result.item, since, id);
       if (wanted.current !== id) return;
       setDetail({ ...result, requestedId: id });
       onLoaded(id, result.item); // the list shows the same, newest state
@@ -95,7 +98,7 @@ export default function WordPanel({ id, listed, position, total, search, onPrevi
   }, [id, onLoaded]);
   useEffect(() => { load(); body.current?.scrollTo(0, 0); }, [load]);
 
-  useEffect(() => watchWords(({ items }) => { if (items?.[id]) load(); }), [watchWords, id, load]);
+  useEffect(() => watchWords(({ items, isLarge }) => { if (items?.[id] || isLarge) load(); }), [watchWords, id, load]);
 
   const full = detail?.requestedId === id ? detail : null;
   const word = listed ? { ...full?.item, ...listed } : full?.item;

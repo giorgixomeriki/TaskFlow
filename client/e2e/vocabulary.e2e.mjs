@@ -203,6 +203,56 @@ try {
   const [placeNow, addressNow] = JSON.parse(await evaluate("JSON.stringify([document.querySelector('.vs-list').scrollTop, location.search])"));
   check(Math.abs(placeNow - rowPlace) < 1 && new URLSearchParams(addressNow).get('type') === 'PhrasalVerb' && new URLSearchParams(addressNow).get('level') === 'B1', `the list stays where it was (${rowPlace}, ${placeNow}, ${addressNow})`);
 
+  // ---- Leaving before the server has answered ----
+  const network = (latency) => send('Network.emulateNetworkConditions', { offline: false, latency, downloadThroughput: -1, uploadThroughput: -1 });
+  await send('Network.enable');
+  await evaluate("document.querySelector('.vs-list').scrollTop = 0"); // where a reload starts
+  await sleep(400);
+  const rows = JSON.parse(await evaluate("(() => { const list = document.querySelector('.vs-list').getBoundingClientRect(); return JSON.stringify([...document.querySelectorAll('.vs-item[data-id]')].filter((r) => r.getBoundingClientRect().top > list.top && r.querySelector('select').value === 'NotAssessed' && r.querySelector('[aria-label^=Add]')).slice(0, 3).map((r) => r.dataset.id)); })()"));
+  const press3 = `(() => {
+    const row = (i) => document.querySelector('[data-id="' + ${JSON.stringify(rows)}[i] + '"]');
+    const toggle = (i) => row(i).querySelector('[aria-label$="My Words"]').click();
+    const select = row(1).querySelector('select'); select.value = 'Known'; select.dispatchEvent(new Event('change', { bubbles: true }));
+    toggle(0);
+    return new Promise((done) => setTimeout(() => { toggle(0); toggle(1); toggle(2); toggle(2); toggle(2); row(2).querySelector('[aria-label^=Save]').click(); setTimeout(() => done(document.querySelector('.vs-save').innerText), 20); }, 60));
+  })()`;
+  const stored = () => sql(`select coalesce(string_agg(w.n || ':' || coalesce(a.status, '-') || ':' || coalesce(u.is_active, false) || ':' || (c.vocabulary_word_id is not null), ' ' order by w.n), '') from (values ('${rows[0]}'::uuid, 0), ('${rows[1]}', 1), ('${rows[2]}', 2)) w(id, n) left join vocabulary_assessments a on a.vocabulary_word_id = w.id left join user_vocabularies u on u.vocabulary_word_id = w.id left join vocabulary_collection_words c on c.vocabulary_word_id = w.id`);
+  const wanted = '0:-:false:false 1:Known:true:false 2:-:true:true';
+  const arrives = async (what) => { for (let i = 0; i < 160 && stored() !== wanted; i += 1) await sleep(60); check(stored() === wanted, stored() === wanted ? what : `${what} (${stored()})`); };
+  await network(700);
+  check((await evaluate(press3)) === 'Saving…', 'a change that is on its way says “Saving…”');
+  await send('Page.reload');
+  await network(0); // the development server sends hundreds of files
+  await sleep(100);
+  await settled();
+  const shows = "JSON.stringify(" + JSON.stringify(rows) + ".map((id) => { const r = document.querySelector('[data-id=\"' + id + '\"]'); return [r?.querySelector('select')?.value, !!r?.querySelector('[aria-label^=\"Remove\"][aria-label$=\"My Words\"]')]; }))";
+  await waitFor(`!!document.querySelector('[data-id="${rows[0]}"]')`, 'the same words after the reload');
+  check((await evaluate(shows)) === JSON.stringify([['NotAssessed', false], ['Known', true], ['NotAssessed', true]]), 'after an immediate reload the list shows the changes');
+  await arrives('and every one of them is saved, quick repeated clicks included');
+  await waitFor("document.querySelector('.vs-save').innerText === '' && !Object.keys(localStorage).some((k) => k.startsWith('vocab-changes:'))", 'nothing left to save');
+
+  sql(`delete from vocabulary_assessments where vocabulary_word_id = '${rows[1]}'`);
+  sql(`delete from user_vocabularies where vocabulary_word_id in ('${rows.join("','")}')`);
+  sql(`delete from vocabulary_collection_words where vocabulary_word_id = '${rows[2]}'`);
+  await open(`${HOME}?level=B1&type=PhrasalVerb`);
+  await settled();
+  await waitFor(`!!document.querySelector('[data-id="${rows[2]}"]')`);
+  await evaluate(press3);
+  await send('Page.navigate', { url: 'about:blank' }); // closed, more or less
+  await sleep(2500);
+  check(stored().startsWith('0:-:false:false 1:Known:true'), `a closed page still saves statuses and My Words (${stored()})`);
+  await network(0);
+  await open(`${HOME}?level=B1&type=PhrasalVerb`);
+  await settled();
+  await arrives('and the next visit sends the rest');
+  await evaluate("document.querySelector('.vs-list').scrollTop = 0");
+  sql(`delete from vocabulary_assessments where vocabulary_word_id = '${rows[1]}'`);
+  sql(`delete from user_vocabularies where vocabulary_word_id in ('${rows.join("','")}')`);
+  sql(`delete from vocabulary_collection_words where vocabulary_word_id = '${rows[2]}'`);
+  await waitFor("document.querySelector('.vs-save').innerText === ''");
+  await open(`${HOME}?level=B1&type=PhrasalVerb`);
+  await settled();
+
   // ---- Many words at once ----
   await click('Select');
   await waitFor(`!!${button('Select the')}`);

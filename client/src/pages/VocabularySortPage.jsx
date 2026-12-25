@@ -6,11 +6,13 @@ import Highlight from '../components/vocab/Highlight';
 import Icon, { IconButton } from '../components/vocab/Icon';
 import { StatusIcon } from '../components/vocab/Status';
 import { DECISIONS, currentId, decide, decided, leaveOut, move, newSession, summary, undo } from '../components/vocab/sorting';
-import { flush, setSession, useSortSession } from '../components/vocab/sortStore';
+import { useSaveState } from '../components/vocab/SaveState';
+import { setSession, useSortSession } from '../components/vocab/sortStore';
 import useKeys from '../components/vocab/useKeys';
 import { usePrefs } from '../components/vocab/usePrefs';
 import { useStudio } from '../components/vocab/VocabularyStudio';
 import { FIELDS, FLAGS, LEVELS, STAGE_NAMES, STATES, STATUSES, TYPES, messageOf, plural, shuffle, topicName } from '../components/vocab/words';
+import wordChanges from '../components/vocab/wordChanges';
 import { browseLibrary, filterParams, getLibraryIds, getLibraryItems } from '../services/vocabularyStudioService';
 
 const HOME = '/english/vocabulary';
@@ -154,7 +156,8 @@ function Finished({ session, onMore, onSkipped }) {
   );
 }
 
-function Sorter({ session, hasFailed, onClose }) {
+function Sorter({ session, onClose }) {
+  const saving = useSaveState();
   const { say } = useStudio();
   const [prefs, setPrefs] = usePrefs();
   const [items, setItems] = useState(() => new Map());
@@ -173,8 +176,9 @@ function Sorter({ session, hasFailed, onClose }) {
     if (!wanted.length) return;
     wanted.forEach((i) => loading.current.add(i));
     setError('');
+    const since = Date.now();
     try {
-      const got = new Map((await getLibraryItems(wanted)).map((w) => [w.id, w]));
+      const got = new Map((await getLibraryItems(wanted)).map((w) => [w.id, wordChanges.withPending(w, since)]));
       const now = latest.current;
       const done = decided(now);
       const leaving = wanted.filter((i) => !done.has(i) && (!got.has(i) || (onlyNew && got.get(i).status !== 'NotAssessed')));
@@ -220,7 +224,7 @@ function Sorter({ session, hasFailed, onClose }) {
         <span className="vs-muted" style={{ fontVariantNumeric: 'tabular-nums' }}>{(session.at + 1).toLocaleString('en')} of {session.ids.length.toLocaleString('en')}</span>
         <IconButton icon="undo" label="Undo (U)" disabled={session.log.length === 0} onClick={takeBack} />
       </div>
-      {hasFailed && <p className="vs-verdict is-bad" role="alert">{plural(session.pending.length, 'answer')} not saved yet. You can go on: they are kept on this device and sent when the connection is back.</p>}
+      {saving.status === 'waiting' && <p className="vs-verdict is-bad" role="alert">{plural(saving.count, 'answer')} not saved yet. You can go on: they are kept on this device and sent when the connection is back.</p>}
       {error && !word ? <LoadError message={error} onRetry={load} /> : (
         <div className="vs-card vs-sort-card" aria-live="polite">
           {word ? (
@@ -266,17 +270,15 @@ function Sorter({ session, hasFailed, onClose }) {
 }
 
 export default function VocabularySortPage() {
-  const { session, failed } = useSortSession();
+  const session = useSortSession();
   const { refresh } = useStudio();
   const [params, setParams] = useSearchParams();
   const running = params.get('start') === '1' && session;
-  useEffect(() => { flush(); }, []);
 
   const open = (on) => { const next = new URLSearchParams(params); if (on) next.set('start', '1'); else next.delete('start'); setParams(next, { replace: !on }); if (!on) refresh(); };
-  // Answers still waiting to be saved move on with the new session.
-  const begin = (options) => { setSession({ ...newSession(options), pending: session?.pending ?? [] }); open(true); };
+  const begin = (options) => { setSession(newSession(options)); open(true); };
 
   if (!running) return <Setup unfinished={session && session.at < session.ids.length ? session : null} onContinue={() => open(true)} onStart={begin} />;
   if (session.at >= session.ids.length) return <Finished session={session} onMore={() => open(false)} onSkipped={(ids) => begin({ ids, onlyNew: session.onlyNew })} />;
-  return <Sorter session={session} hasFailed={failed} onClose={() => open(false)} />;
+  return <Sorter session={session} onClose={() => open(false)} />;
 }

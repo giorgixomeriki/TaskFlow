@@ -9,9 +9,10 @@ import useLibrary from '../components/vocab/useLibrary';
 import { usePrefs } from '../components/vocab/usePrefs';
 import { useStudio } from '../components/vocab/VocabularyStudio';
 import WordList from '../components/vocab/WordList';
+import { preview } from '../components/vocab/outbox';
 import WordPanel from '../components/vocab/WordPanel';
 import { FIELDS, FLAGS, SORTS, STAGE_NAMES, STATES, STATUSES, STATUS_KEYS, STATUS_ORDER, TYPES, messageOf, plural, shortGeorgian, topicName } from '../components/vocab/words';
-import { FILTER_KEYS, MAX_COLLECTION, changeCollectionWords, filterParams, getLibraryIds, saveWord } from '../services/vocabularyStudioService';
+import { FILTER_KEYS, MAX_COLLECTION, changeCollectionWords, filterParams, getLibraryIds } from '../services/vocabularyStudioService';
 
 const HOME = '/english/vocabulary';
 const CONFIRM_FROM = 200;
@@ -43,15 +44,6 @@ function useMenu() {
     return () => document.removeEventListener('pointerdown', close);
   }, []);
   return ref;
-}
-
-/** What a change does to a word, shown before the server has answered. */
-function preview(word, { status, inMyWords, isPaused }) {
-  const next = { ...word };
-  if (status !== undefined) Object.assign(next, { status, isDifficult: status === 'Difficult' || (word.isDifficult && word.status !== 'Difficult') });
-  if (inMyWords !== undefined && inMyWords !== (word.state !== 'Unseen')) Object.assign(next, { state: inMyWords ? 'Learning' : 'Unseen', isDue: inMyWords });
-  if (isPaused !== undefined && next.state !== 'Unseen') Object.assign(next, { state: isPaused ? 'Paused' : 'Learning', isDue: false });
-  return next;
 }
 
 function SelectionBar({ count, total, onScreen, isWhole, collection, busy, onPickScreen, onPickAll, onClear, onApply, onCollect, onUncollect, onPractise, onListen }) {
@@ -170,17 +162,14 @@ export default function VocabularyWordsPage() {
     return height ? [Math.ceil(list.scrollTop / height), Math.min(total, Math.floor((list.scrollTop + list.clientHeight) / height))] : [0, 0];
   }, [total]);
   // Changes show in place: a word that no longer fits the filter stays until the list is opened again, so nothing jumps and undo is easy.
-  useEffect(() => watchWords(({ ids, edit, items, isLarge, settled }) => {
-    if (edit) patch(ids, (item) => preview(item, edit));
-    if (items) patch(Object.keys(items), (item) => ({ ...items[item.id], id: item.id, match: item.match }));
+  useEffect(() => watchWords(({ changes, items, isLarge, settled }) => {
+    if (changes) patch(new Map(changes.map((c) => [c.id, c])), preview);
+    if (items) patch(new Map(Object.entries(items)), (item, saved) => ({ ...saved, id: item.id, match: item.match }));
     if (isLarge) renew(rowsOnScreen()[0]);
     if (settled) recount();
   }), [watchWords, patch, renew, recount, rowsOnScreen]);
 
-  const save = useCallback(async (word, on) => {
-    patch([word.id], { isSaved: on });
-    try { await saveWord(word.id, on); refresh(); } catch (err) { patch([word.id], { isSaved: !on }); notify(messageOf(err, 'That wasn’t saved. Please try again.')); }
-  }, [patch, refresh, notify]);
+  const save = useCallback((word, isSaved) => change([word], { isSaved }), [change]);
   const setStatus = useCallback((word, status) => { if (status !== word.status) change([word], { status }, `${word.displayWord}: ${STATUSES[status].toLowerCase()}`); }, [change]);
   const setPaused = useCallback((word, isPaused) => change([word], { isPaused }, isPaused ? `Reviews of ${word.displayWord} are paused` : `${word.displayWord} is back in review`), [change]);
   const toggleMine = useCallback((word) => {
@@ -202,7 +191,7 @@ export default function VocabularyWordsPage() {
   }, [indexOf, itemAt]);
   const actions = useMemo(() => ({ open: (w) => openWord(w.id), save, setStatus, setPaused, toggleMine, pick }), [openWord, save, setStatus, setPaused, toggleMine, pick]);
 
-  const onLoaded = useCallback((wordId, item) => patch([wordId], { ...item, id: wordId }), [patch]);
+  const onLoaded = useCallback((wordId, item) => patch(new Map([[wordId, item]]), (_, loaded) => ({ ...loaded, id: wordId })), [patch]);
 
   // ---- Moving through the list ----
   const index = id ? indexOf(id) : -1;

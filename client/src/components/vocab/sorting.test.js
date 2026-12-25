@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { currentId, decide, leaveOut, move, newSession, summary, toSend, undo } from './sorting.js';
+import { merge as toSend } from './outbox.js';
+import { currentId, decide, leaveOut, move, newSession, summary, undo } from './sorting.js';
 
 const item = (id, more = {}) => ({ id, status: 'NotAssessed', state: 'Unseen', ...more });
 const start = () => newSession({ ids: ['a', 'b', 'c'], onlyNew: true });

@@ -52,13 +52,6 @@ function change(id, from, to) {
   return { id, status: to.status, ...(from.inMyWords !== to.inMyWords && { inMyWords: to.inMyWords }) };
 }
 
-/** Several changes to one word become one. */
-export function toSend(pending) {
-  const words = new Map();
-  pending.forEach((p) => words.set(p.id, { ...words.get(p.id), ...p }));
-  return [...words.values()];
-}
-
 export function summary(session) {
   const last = decided(session);
   const counts = Object.fromEntries(Object.keys(DECISIONS).map((d) => [d, 0]));

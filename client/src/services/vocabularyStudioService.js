@@ -1,3 +1,4 @@
+import { EN_TOKEN_KEY } from '../constants';
 import englishApi from './englishApi';
 
 const data = (promise) => promise.then((r) => r.data);
@@ -45,8 +46,23 @@ export const getLibraryItems = (wordIds) => data(englishApi.post('/vocabulary/li
  * Changes only the parts that are given. `before` in the answer, sent back, is the undo.
  * @param {{id: string, status?: string, inMyWords?: boolean, isPaused?: boolean}[]} words
  */
-export const setWordStates = (words) => data(englishApi.put('/vocabulary/library/states', { words }));
-export const saveWord = (id, on) => englishApi[on ? 'put' : 'delete'](`/vocabulary/library/${id}/marks/Saved`);
+const setWordStates = (words) => data(englishApi.put('/vocabulary/library/states', { words }));
+const statesOf = (changes) => changes.map(({ isSaved, ...state }) => state).filter((state) => Object.keys(state).length > 1);
+
+/** Saves what words should be. Bookmarks have their own address and go first, so the answer about the rest includes them. */
+export async function saveWordChanges(changes) {
+  for (const { id, isSaved } of changes.filter((c) => c.isSaved !== undefined)) await englishApi[isSaved ? 'put' : 'delete'](`/vocabulary/library/${id}/marks/Saved`);
+  const states = statesOf(changes);
+  return states.length ? setWordStates(states) : { items: {}, before: [] };
+}
+
+/** While the page closes, only this kind of request is let through, and only up to 64 KB. */
+export function sendWordChangesOnLeave(changes) {
+  const body = JSON.stringify({ words: statesOf(changes) });
+  const token = localStorage.getItem(EN_TOKEN_KEY);
+  if (!token || body.length > 60000 || body.length < 15) return;
+  fetch('/api/v1/vocabulary/library/states', { method: 'PUT', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body }).catch(() => {});
+}
 export const studyWords = (wordIds) => data(englishApi.post('/vocabulary/my-words', { wordIds }));
 export const saveNote = (userVocabularyId, note) => data(englishApi.put(`/vocabulary/deck/${userVocabularyId}/note`, { note }));
 

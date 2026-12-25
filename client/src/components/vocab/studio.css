@@ -176,6 +176,11 @@
 .vs-decisions .is-unknown { grid-column: 1 / -1; min-height: 46px; }
 .vs-sort-nav { justify-content: space-between; }
 
+.vs-save { position: sticky; right: 0; margin-left: auto; align-self: center; flex-shrink: 0; pointer-events: none; }
+.vs-save > span { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; font-size: 0.82rem; white-space: nowrap; color: var(--text-secondary); background: var(--surface-hover); border: 1px solid var(--border); border-radius: 99px; }
+.vs-save svg { width: 14px; height: 14px; }
+.vs-save.is-waiting { pointer-events: auto; }
+.vs-save.is-waiting > span { color: var(--vs-warn); }
 .vs:has(.vs-bulk) .vs-toast { bottom: 128px; }
 
 /* Dialogs */
