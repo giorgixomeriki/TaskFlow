@@ -107,6 +107,7 @@
 .en-page .en-input { resize: vertical; line-height: 1.5; border-color: var(--border-active); }
 .en-gapped { line-height: 2.4; }
 .en-gap { width: 9.5em; max-width: 100%; padding: 6px 10px; color: var(--text); background: var(--surface-alt); border: none; border-bottom: 2px solid var(--primary); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+.en-gap.is-short { width: 7em; }
 .en-gap-copy { border-bottom: 2px solid var(--border-active); padding: 0 8px; }
 
 .en-tray { min-height: 64px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border: 1px dashed var(--border-active); border-radius: var(--radius-md); }
@@ -120,6 +121,20 @@
 .en-match { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .en-match > div { display: flex; flex-direction: column; gap: 8px; }
 .en-match .en-tile { flex: 1 0 auto; min-height: 52px; }
+
+.en-sort-card { font-size: 1.3rem; font-weight: 700; text-align: center; padding: 26px 14px; background: var(--surface-alt); border: 1px solid var(--border-hover); border-radius: var(--radius-lg); }
+.en-sort .en-outline { flex: 1 1 120px; min-height: 54px; }
+.en-dialogue .en-dialogue { scroll-margin-top: 76px; }
+.en-story-note { font-size: 0.86rem; align-self: flex-end; max-width: 88%; text-align: right; }
+.en-stories { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 10px; }
+.en-stories .en-card { display: flex; flex-direction: column; gap: 8px; }
+.en-stories .en-card > :last-child { margin-top: auto; }
+.en-week { display: flex; gap: 6px; }
+.en-day { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--border-hover); font-size: 0.78rem; color: var(--text-secondary); }
+.en-day.is-done { background: rgba(16, 185, 129, 0.18); border-color: rgba(16, 185, 129, 0.5); color: #34d399; }
+.en-boss { margin-bottom: 14px; }
+.en-boss .en-progress { height: 12px; border-radius: 6px; margin: 6px 0; }
+.en-boss .en-progress div { background: #ef4444; }
 
 .en-spot { display: flex; flex-wrap: wrap; gap: 4px; }
 .en-spot button { font-size: 1.12rem; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: var(--radius-md); padding: 6px 7px; }

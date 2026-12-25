@@ -126,6 +126,22 @@ async function answer(step, how) {
   if (kind === 'WordCard') return click('Learn this word');
   if (kind === 'Module') return click('Skip this activity');
   if (kind === 'Write') { await type('.en-input', 'I have written something here.'); return click('Compare with an example'); }
+  if (kind === 'Story') {
+    for (let n = 0; n < 12 && !(await evaluate(`!!${button('Now from memory')}`)); n += 1) {
+      await evaluate("document.querySelector('.en-options .en-option').click()");
+      await sleep(60);
+      if (n === 1) { await layout('a story'); await shot('story-middle'); }
+    }
+    await shot('story-end');
+    return click('Now from memory');
+  }
+  if (kind === 'Sort') {
+    for (const [phrase, group] of get(content, 'pairs')) {
+      await waitFor(`document.querySelector('.en-sort-card')?.innerText === ${JSON.stringify(phrase)}`);
+      await evaluate(`[...document.querySelectorAll('.en-sort button')].find((b) => b.innerText === ${JSON.stringify(group)}).click()`);
+    }
+    return null;
+  }
   if (kind === 'Match') {
     for (const [word, meaning] of get(content, 'pairs')) {
       await evaluate(`(() => { const [l, r] = document.querySelectorAll('.en-match > div'); [...l.children].find((b) => b.innerText === ${JSON.stringify(word)}).click(); })()`);
@@ -146,6 +162,11 @@ async function answer(step, how) {
     for (const word of words) {
       await evaluate(`(() => { const all = [...document.querySelectorAll('.en-tiles .en-tile:not(:disabled)')]; (all.find((b) => b.innerText.toLowerCase() === ${JSON.stringify(word?.replace(/[,.]/g, '').toLowerCase() ?? '')}) ?? all.find((b) => b.innerText.replace(/[,.?!]/g, '').toLowerCase() === ${JSON.stringify(word?.replace(/[,.]/g, '').toLowerCase() ?? '')}) ?? all[0]).click(); })()`);
       await sleep(15);
+    }
+  } else if (kind === 'Cloze') {
+    for (const [i, gap] of text.split(' / ').entries()) {
+      await evaluate(`(() => { const el = document.querySelectorAll('.en-gap')[${i}]; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(right ? gap : 'zzz')}); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      await sleep(20);
     }
   } else {
     const selector = kind === 'Fill' ? '.en-gap' : '.en-input';
@@ -169,13 +190,13 @@ async function play(name, choose) {
     if (first) await shot(`${name}-${step.type}`);
     const how = choose(step, n);
     await answer(step, how);
-    if (['Lesson', 'WordCard', 'Module'].includes(step.type)) {
+    if (['Lesson', 'WordCard', 'Module', 'Story'].includes(step.type)) {
       for (let i = 0; i < 100 && current()?.id === step.id; i += 1) await sleep(30);
       await sleep(80);
       continue;
     }
     await waitFor("!!document.querySelector('.en-feedback')", `feedback on ${step.type}: ${get(step.content, 'answer')}`);
-    const graded = !['Write', 'Match'].includes(step.type);
+    const graded = !['Write', 'Match', 'Sort'].includes(step.type);
     if (graded) {
       const good = await evaluate("document.querySelector('.en-feedback').classList.contains('is-good')");
       if (good !== (how !== 'wrong')) check(false, `${step.type} answered ${how} was marked ${good ? 'right' : 'wrong'}: ${get(step.content, 'answer')}`);
@@ -313,6 +334,49 @@ try {
   await play('challenge', () => 'right');
   await home();
   check((await text()).includes('Daily challenge ✓'), 'the daily challenge is marked as done');
+
+  console.log('Phrases, stories, word game and boss, on a phone');
+  await resize('phone');
+  await click('Practise Turn it off, not turn off it');
+  await waitFor("location.pathname.startsWith('/english/learn/')");
+  const phraseKinds = await play('phrases', () => 'right');
+  check(phraseKinds.Sort > 0 && phraseKinds.Cloze > 0, 'phrase practice has sorting and gap texts');
+  await open('/english/stories');
+  await waitFor(`!!${button('Play')}`, 'the stories');
+  await layout('stories');
+  await shot('stories');
+  await click('Play');
+  await waitFor("location.pathname.startsWith('/english/learn/')");
+  await waitFor("!!document.querySelector('.en-options')");
+  await evaluate("document.querySelector('.en-options .en-option').click()");
+  await sleep(100);
+  await send('Page.reload');
+  await waitFor("!!document.querySelector('.en-story-note')", 'the story to continue where it was');
+  check(true, 'a story keeps its place after a reload');
+  const storyKinds = await play('story', () => 'right');
+  check(storyKinds.Story === 1 && Object.keys(storyKinds).length >= 4, 'a story is followed by active recall');
+  await open('/english/stories');
+  await waitFor(`!!${button('Play again')}`, 'the ending in the collection');
+  check(/[12] of 3 endings found/.test(await text()), 'the ending is collected');
+  await home();
+  await click('Word game');
+  await waitFor("location.pathname.startsWith('/english/learn/')");
+  await play('words', (step, n) => (n % 6 === 5 ? 'wrong' : 'right'));
+  await home();
+  check((await text()).includes('This week: 1 of 5 days'), 'the week is counted in days');
+  await click('Weekly boss');
+  await waitFor("location.pathname.startsWith('/english/learn/')");
+  await waitFor("!!document.querySelector('.en-boss')", 'the boss bar');
+  await play('boss', () => 'right');
+  check((await text()).includes('You beat this week’s boss'), 'the boss can be beaten');
+  await home();
+  check((await text()).includes('Weekly boss ★'), 'the win shows on the home page');
+  await resize('desktop');
+  await open('/english/stories');
+  await waitFor(`!!${button('Play again')}`);
+  await layout('stories');
+  await shot('stories');
+  await home();
 
   console.log('Ninety minutes in one click');
   await click('90 min');
