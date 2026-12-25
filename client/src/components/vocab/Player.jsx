@@ -4,27 +4,15 @@ import { answerWord, studyWords } from '../../services/vocabularyStudioService';
 import { ACTIVITIES } from './exercises';
 import Highlight from './Highlight';
 import { IconButton } from './Icon';
+import useKeys from './useKeys';
 import { useStudio } from './VocabularyStudio';
-import { messageOf, plain, shortGeorgian, whenText } from './words';
+import { messageOf, plain, plural, shortGeorgian, whenText } from './words';
 
 const SPRINT_SECONDS = 60;
 const AUTO_NEXT_MS = 550;
 const MAX_REPEATS = 2;
 const BEST_KEY = 'vocab-sprint-best';
 const RATES = [['Again', 'Forgot'], ['Hard', 'Hard'], ['Good', 'Good'], ['Easy', 'Easy']];
-
-const isTyping = (e) => e.target.closest('input, textarea, dialog');
-
-/** Runs `run` for keys pressed outside a text field. */
-function useKeys(run) {
-  const latest = useRef(run);
-  latest.current = run;
-  useEffect(() => {
-    const onKey = (e) => { if (!e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(e) && latest.current(e.key) !== undefined) e.preventDefault(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-}
 
 function Prompt({ question }) {
   const { say } = useStudio();
@@ -357,8 +345,9 @@ export default function Player({ activity, questions, onFinish, onQuit }) {
 }
 
 /** What came out of it, and what to do next. */
-export function Results({ activity, result, words, onAgain, onMissed, onSetup, onOpenWord }) {
-  const { notify, refresh } = useStudio();
+export function Results({ activity, isCheck, result, words, onAgain, onMissed, onSetup, onOpenWord }) {
+  const { notify, refresh, change } = useStudio();
+  const [relearning, setRelearning] = useState(false);
   const [added, setAdded] = useState(false);
   const [best] = useState(() => {
     if (activity !== 'sprint') return null;
@@ -385,7 +374,8 @@ export function Results({ activity, result, words, onAgain, onMissed, onSetup, o
         )}
         <div className="vs-row">
           {missed.length > 0 && <button type="button" className="vs-btn is-primary is-large" onClick={() => onMissed(missed.map((w) => w.item.id))}>Practise these again</button>}
-          {fresh.length > 0 && !added && activity !== 'learn' && fresh.length <= 100 && <button type="button" className="vs-btn is-large" onClick={add}>Add {fresh.length} new to My Words</button>}
+          {isCheck && missed.length > 0 && !relearning && <button type="button" className="vs-btn is-large" onClick={() => { setRelearning(true); change(missed.map((w) => w.item), { status: 'Learning', inMyWords: true }, `${plural(missed.length, 'word')} to learn again`); }}>Learn {missed.length === 1 ? 'it' : `these ${missed.length}`} again</button>}
+          {!isCheck && fresh.length > 0 && !added && activity !== 'learn' && fresh.length <= 100 && <button type="button" className="vs-btn is-large" onClick={add}>Add {fresh.length} new to My Words</button>}
           <button type="button" className={`vs-btn is-large${missed.length ? '' : ' is-primary'}`} onClick={onAgain}>Next words</button>
           <button type="button" className="vs-btn is-plain is-large" onClick={onSetup}>Change activity</button>
         </div>

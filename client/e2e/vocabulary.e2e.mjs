@@ -19,7 +19,7 @@ const sql = (query) => execFileSync('psql', ['-h', 'localhost', '-d', DB, '-Atc'
 const problems = [];
 const check = (ok, what) => { console.log(`${ok ? '  ok  ' : ' FAIL '} ${what}`); if (!ok) problems.push(what); };
 
-sql('delete from vocabulary_review_attempts; delete from vocabulary_collections; delete from user_vocabularies; delete from vocabulary_words where owner_user_id is not null;');
+sql('delete from vocabulary_assessments; delete from vocabulary_review_attempts; delete from vocabulary_collections; delete from user_vocabularies; delete from vocabulary_words where owner_user_id is not null;');
 
 const browser = await openBrowser({ base: BASE, sizes: SIZES, shots: process.env.SHOTS });
 const { send, evaluate, waitFor, button, click, type, press, open, resize, shot, consoleErrors, currentSize } = browser;
@@ -28,12 +28,18 @@ const text = (selector) => evaluate(`document.querySelector(${JSON.stringify(sel
 const count = async () => Number((await text('.vs-tools [role=status]')).replace(/[^0-9]/g, ''));
 const settled = () => waitFor("document.querySelector('.vs-list')?.getAttribute('aria-busy') === 'false' && !!document.querySelector('.vs-item[data-id]')", 'the list');
 const first = () => evaluate("[...document.querySelectorAll('.vs-item[data-id]')].sort((a, b) => a.offsetTop - b.offsetTop)[0].querySelector('b').innerText");
+/** Waits for what a change should leave in the database. */
+const becomes = async (query, value, what) => {
+  let last;
+  for (let i = 0; i < 80; i += 1) { last = sql(query); if (last === value) break; await sleep(60); }
+  check(last === value, last === value ? what : `${what} (${last} instead of ${value})`);
+};
 const search = async (value) => { await type('.vs-search input', value); await waitFor(`new URLSearchParams(location.search).get('search') === ${value ? JSON.stringify(value) : 'null'}`); await sleep(150); await waitFor("document.querySelector('.vs-list')?.getAttribute('aria-busy') !== 'true'"); };
 const openedWord = () => waitFor("document.querySelector('.vs-panel textarea') && document.querySelector('.vs-panel h2').innerText", 'an open word');
 const layout = async (where) => {
   const found = JSON.parse(await evaluate(`(() => {
     const studio = document.querySelector('.vs');
-    const visible = [...studio.querySelectorAll('button, select, input:not([type=checkbox]), a')].filter((b) => b.offsetParent && b.getBoundingClientRect().width);
+    const visible = [...studio.querySelectorAll('button, select, input:not([type=checkbox]), a')].filter((b) => b.offsetParent && b.checkVisibility() && b.getBoundingClientRect().width);
     const small = ${currentSize() === 'phone'} ? visible.filter((b) => b.getBoundingClientRect().height < 39 && !b.closest('p, table, h3, .vs-tabs')).map((b) => b.innerText || b.getAttribute('aria-label')) : [];
     const nameless = visible.filter((b) => b.tagName === 'BUTTON' && !b.innerText.trim() && !b.getAttribute('aria-label')).length;
     return JSON.stringify({ wide: document.documentElement.scrollWidth > innerWidth + 1, tall: studio.getBoundingClientRect().bottom > innerHeight + 1, small: [...new Set(small)], nameless });
@@ -148,7 +154,7 @@ try {
   await settled();
   check((await text('.vs-panel h2')) === opened && (await count()) === filtered, 'a reload shows the same word in the same list');
   check(await evaluate("!!document.querySelector('.vs-item.is-open')"), 'and the list is at that word');
-  await evaluate("document.querySelectorAll('.vs-tab')[1].click()");
+  await evaluate(`document.querySelector('.vs-tab[href$="/practice"]').click()`);
   await waitFor("location.pathname.endsWith('/practice')");
   await evaluate('history.back()');
   await openedWord();
@@ -156,23 +162,145 @@ try {
 
   // ---- One word ----
   await click('Add to My Words');
-  await waitFor("document.querySelector('.vs-panel').innerText.includes('Learning')", 'the word to be added');
+  await waitFor("document.querySelector('.vs-panel').innerText.includes('Next review')", 'the word to be added');
   await type('#vs-note', 'From a podcast');
   await click('Save note');
   await waitFor("!document.querySelector('.vs-panel').innerText.includes('Save note')");
   check(sql('select personal_note from user_vocabularies') === 'From a podcast', 'a note is saved');
   await press('d');
   await press('s');
-  for (let i = 0; i < 60 && sql('select count(*) from vocabulary_collection_words') !== '2'; i += 1) await sleep(100);
-  check(sql('select count(*) from vocabulary_collection_words') === '2', 'keys mark a word as difficult and saved');
+  await becomes("select status from vocabulary_assessments", 'Difficult', 'a key marks a word as difficult');
+  await becomes('select count(*) from vocabulary_collection_words', '1', 'and another saves it');
 
-  // ---- Collections ----
+  // ---- What I say about a word is apart from reviews and My Words ----
+  const review = 'select next_review_at, review_count, stability, is_active from user_vocabularies';
+  const scheduled = sql(review);
+  await press('1');
+  await becomes('select status from vocabulary_assessments', 'Known', 'a number key sets how well a word is known');
+  await waitFor("document.querySelector('.vs-panel').innerText.includes('Your reviews haven’t shown that yet')", 'the difference between saying and showing');
+  check(sql(review) === scheduled, 'which leaves its reviews as they were');
+  await press('u');
+  await becomes('select status from vocabulary_assessments', 'Difficult', 'undo brings the earlier status back');
+  await layout('the word with its status');
+  await shot('word-status');
+  await click('Remove from My Words');
+  await becomes('select is_active from user_vocabularies', 'f', 'one click removes a word from My Words');
+  check(sql('select personal_note from user_vocabularies') === 'From a podcast', 'and keeps its note and history');
+  await click('Undo');
+  await becomes('select is_active from user_vocabularies', 't', 'and Undo puts it back');
   await click('Close (Esc)');
   await waitFor("!document.querySelector('.vs-panel')");
+
+  await sleep(300); // closing the word makes the rows lower again
+  const rowPlace = await evaluate("document.querySelector('.vs-list').scrollTop");
+  const target = JSON.parse(await evaluate(`(() => { const list = document.querySelector('.vs-list').getBoundingClientRect(); const row = [...document.querySelectorAll('.vs-item[data-id]')].find((r) => r.getBoundingClientRect().top > list.top + 60 && r.querySelector('select').value === 'NotAssessed'); return JSON.stringify([row.dataset.id, row.querySelector('b').innerText]); })()`));
+  await evaluate(`(() => { const el = document.querySelector('[data-id="${target[0]}"] select'); el.value = 'Familiar'; el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await becomes("select count(*) from vocabulary_assessments where status = 'Familiar'", '1', 'a status can be set in the list');
+  await click(`Add ${target[1]} to My Words`);
+  await becomes('select count(*) from user_vocabularies where is_active', '2', 'one click in the list adds a word');
+  await click(`Remove ${target[1]} from My Words`);
+  await becomes('select count(*) from user_vocabularies where is_active', '1', 'and one click removes it');
+  const [placeNow, addressNow] = JSON.parse(await evaluate("JSON.stringify([document.querySelector('.vs-list').scrollTop, location.search])"));
+  check(Math.abs(placeNow - rowPlace) < 1 && new URLSearchParams(addressNow).get('type') === 'PhrasalVerb' && new URLSearchParams(addressNow).get('level') === 'B1', `the list stays where it was (${rowPlace}, ${placeNow}, ${addressNow})`);
+
+  // ---- Many words at once ----
   await click('Select');
-  for (let i = 0; i < 6; i += 1) { await evaluate(`document.querySelectorAll('.vs-item[data-id] input')[${i}].click()`); await sleep(20); }
+  await waitFor(`!!${button('Select the')}`);
+  const onScreen = Number((await text('.vs-bulk')).match(/Select the (\d+) on screen/)[1]);
+  await click('Select the');
+  await waitFor(`document.querySelector('.vs-bulk').innerText.includes('${onScreen} words selected')`);
+  check(onScreen > 5 && onScreen < 30, `the words on screen can be selected (${onScreen})`);
+  await click('Select all');
+  await waitFor(`document.querySelector('.vs-bulk').innerText.includes('${filtered} words selected')`, 'every result to be selected');
+  check(true, `which is not the same as every result (${filtered})`);
   await layout('selecting');
+  await shot('select-all');
+  const earlier = sql('select vocabulary_word_id, status from vocabulary_assessments order by 1');
+  const bulk = (status) => evaluate(`(() => { const el = document.querySelector('.vs-bulk select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, '${status}'); el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await bulk('Known');
+  if (filtered >= 200) await click('Change');
+  await becomes("select count(*) from vocabulary_assessments where status = 'Known'", String(filtered), 'all of them can be marked at once');
+  await click('Undo');
+  await becomes('select count(*) from vocabulary_assessments', '2', 'and that can be undone at once');
+  check(sql('select vocabulary_word_id, status from vocabulary_assessments order by 1') === earlier, 'down to the statuses they had before');
+
+  // ---- Quick sort ----
+  await open(`${HOME}/sort?level=B1&type=PhrasalVerb&size=20`);
+  await waitFor(`!!${button('Start with 20 words')}`);
+  await layout('quick sort settings');
+  await shot('sort-setup');
+  await click('Start with 20 words');
+  const card = () => waitFor("document.querySelector('.vs-sort-card h1')?.innerText", 'a word to sort');
+  const sorted = [await card()];
+  check(!(await text('.vs-sort-card')).match(/[ა-ჰ]/), 'the translation is hidden at first');
+  await press(' ');
+  await waitFor("/[ა-ჰ]/.test(document.querySelector('.vs-sort-card').innerText)", 'the meaning');
+  await layout('quick sort');
+  await shot('sort');
+  for (const key of ['1', '2', '3', '4', '5']) {
+    const now = await card();
+    await press(key);
+    await waitFor(`document.querySelector('.vs-sort-card h1')?.innerText !== ${JSON.stringify(now)}`, 'the next word');
+    sorted.push(await card());
+  }
+  await becomes("select string_agg(n::text, ',') from (select count(*) n from vocabulary_assessments group by status order by status) x", '2,2,1,1,1', 'five keys sort five words');
+  await becomes('select count(*) from user_vocabularies where is_active', '2', 'only the word to learn joins My Words');
+  await press('u');
+  await waitFor(`document.querySelector('.vs-sort-card h1')?.innerText === ${JSON.stringify(sorted[4])}`, 'undo to return to the word');
+  await becomes('select count(*) from vocabulary_assessments', '6', 'undo takes the last decision back');
+  await press('ArrowRight');
+  await waitFor(`document.querySelector('.vs-sort-card h1')?.innerText === ${JSON.stringify(sorted[5])}`, 'skipping');
+  await press('ArrowLeft');
+  await waitFor(`document.querySelector('.vs-sort-card h1')?.innerText === ${JSON.stringify(sorted[4])}`, 'going back');
+  check(true, 'words can be skipped and returned to');
+  await send('Page.reload');
+  await waitFor(`document.querySelector('.vs-sort-card h1')?.innerText === ${JSON.stringify(sorted[4])}`, 'the same word after a reload');
+  check(true, 'a reload continues at the same word');
+  await open(`${HOME}/sort?level=B1&type=PhrasalVerb&size=20`);
+  await waitFor(`!!${button('Continue')}`);
+  await click('Continue');
+  check((await card()) === sorted[4], 'so does coming back later');
+
+  await evaluate("(() => { const key = Object.keys(localStorage).find((k) => k.startsWith('vocab-sort:')); localStorage.setItem('vocab-sort:someone-else', localStorage.getItem(key)); localStorage.removeItem(key); localStorage.setItem('was', key); })()");
+  await open(`${HOME}/sort?level=B1&type=PhrasalVerb&size=20`);
+  await waitFor(`!!${button('Start with 20 words')}`);
+  check(!(await evaluate(`!!${button('Continue')}`)), 'a session of another account on this device is not offered');
+  await evaluate("(() => { const key = localStorage.getItem('was'); localStorage.setItem(key, localStorage.getItem('vocab-sort:someone-else')); localStorage.removeItem('vocab-sort:someone-else'); localStorage.removeItem('was'); })()");
+  await send('Page.reload');
+  await waitFor(`!!${button('Continue')}`);
+  await click('Continue');
+  await card();
+
+  await send('Network.enable');
+  await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await press('1');
+  await press('2');
+  await waitFor("document.querySelector('.vs-sort [role=alert]')?.innerText.includes('not saved yet')", 'a notice about answers that wait');
+  await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await becomes('select count(*) from vocabulary_assessments', '8', 'answers given without a connection are saved when it is back');
+  consoleErrors.length = 0; // the failed requests were on purpose
+  for (let i = 0; i < 20 && (await evaluate("!!document.querySelector('.vs-sort-card')")); i += 1) { await press('ArrowRight'); await sleep(40); }
+  await waitFor(`!!${button('Go through the skipped ones')}`, 'the end');
+  await layout('the end of quick sort');
+  await shot('sort-end');
+  await click('Sort more words');
+  await waitFor(`!!${button('Start with 20 words')}`);
+  await click('Start with 20 words');
+  check(!sorted.slice(0, 4).includes(await card()), 'words that were assessed are not shown again');
+
+  // ---- Filters for all of this ----
+  const listed = async (query) => { await open(`${HOME}?${query}`); await waitFor("document.querySelector('.vs-tools [role=status]')?.innerText.includes('word')"); return count(); };
+  const known = Number(sql("select count(*) from vocabulary_assessments where status = 'Known'"));
+  check((await listed('status=Known')) === known && (await listed('status=NotAssessed')) === total - 8 && (await listed('state=Unseen')) === total - 2 && (await listed('stage=Retained')) === 0, 'the filters agree with the database');
+  await open(`${HOME}?level=B1&type=PhrasalVerb`);
+  await settled();
+
+  // ---- Collections ----
+  await click('Select');
+  await waitFor("!!document.querySelector('.vs-item[data-id] input')");
+  for (let i = 0; i < 6; i += 1) { await evaluate(`document.querySelectorAll('.vs-item[data-id] input')[${i}].click()`); await sleep(20); }
   await shot('select');
+  await evaluate("document.querySelector('.vs-bulk summary').click()");
   await click('Add to collection');
   await waitFor("!!document.querySelector('dialog[open]')");
   await type('dialog input', 'Podcast words');
@@ -206,6 +334,11 @@ try {
   await layout('results');
   await shot('results');
   check(Number(sql('select count(*) from vocabulary_review_attempts')) === 5, 'each learned word got one scheduled review');
+
+  await open(`${HOME}/practice?mode=Known&size=5&activity=meaning&start=1`);
+  await waitFor("!!document.querySelector('.vs-play')", 'the check of known words');
+  await play();
+  check(true, 'words marked as known can be checked');
 
   const attempts = () => sql('select count(*) from vocabulary_review_attempts');
   const before = attempts();
@@ -279,6 +412,26 @@ try {
     await waitFor("!document.querySelector('.vs-panel')");
     await sleep(150);
     check(await evaluate("location.search === '?type=Idiom' && Math.abs(document.querySelector('.vs-list').scrollTop - 900) < 3"), `${name}: Back returns to the same place in the list`);
+    await open(`${HOME}?status=NotAssessed`);
+    await settled();
+    await click('Select');
+    await waitFor(`!!${button('Select the')}`);
+    await click('Select the');
+    await layout('selecting');
+    await shot('select');
+    await open(`${HOME}/sort?size=20`);
+    await waitFor(`!!${button('Start with 20 words')}`);
+    await layout('quick sort settings');
+    await shot('sort-setup');
+    await click('Start with 20 words');
+    const word = await waitFor("document.querySelector('.vs-sort-card h1')?.innerText", 'a word to sort');
+    await click('Translation');
+    await click('Definition');
+    await layout('quick sort');
+    check(await evaluate("(() => { const all = [...document.querySelectorAll('.vs-decisions button, .vs-sort-nav button')]; return all.every((b) => { const r = b.getBoundingClientRect(); return r.bottom <= innerHeight && r.height >= 36; }); })()"), `${name}: every answer is on screen without scrolling`);
+    await shot('sort');
+    await click('Looks familiar');
+    await waitFor(`document.querySelector('.vs-sort-card h1')?.innerText !== ${JSON.stringify(word)}`, 'the next word');
     for (const page of ['practice', 'collections', 'progress']) {
       await open(`${HOME}/${page}`);
       await waitFor("!!document.querySelector('.vs-page h1')");

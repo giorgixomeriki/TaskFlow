@@ -1,28 +1,58 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import LoadError from '../LoadError';
-import { getLibraryWord, pauseWord, removeFromMyWords, removeOwnWord, saveNote } from '../../services/vocabularyStudioService';
+import { getLibraryWord, removeOwnWord, saveNote } from '../../services/vocabularyStudioService';
 import { CollectionDialog, OwnWordDialog } from './Dialogs';
 import Highlight from './Highlight';
 import { IconButton } from './Icon';
+import { StatusButtons } from './Status';
 import { usePrefs } from './usePrefs';
 import { useStudio } from './VocabularyStudio';
-import { STATES, TYPES, messageOf, topicName, whenText } from './words';
+import { TYPES, messageOf, plural, topicName, whenText } from './words';
 
 const RELATIONS = [['Synonym', 'Similar meaning'], ['Antonym', 'Opposite'], ['WordFamily', 'Word family'], ['ConfusedWith', 'Easy to confuse with'], ['Related', 'Related']];
 const EXERCISES = { Recognition: 'Recognised', SelfRatedFlashcard: 'Flashcard', ReverseRecall: 'Typed from memory', ContextFill: 'Used in a sentence' };
 const RATINGS = { Again: 'forgot', Hard: 'hard', Good: 'good', Easy: 'easy' };
 const SLOW = 0.6;
 
-function Note({ word, onStudy, onSaved }) {
-  const { notify } = useStudio();
+/** What the answers show, and why the app thinks so. */
+function Knowledge({ word, knowledge: k, history }) {
+  const { progress } = word;
+  const rows = [
+    ['Typed from memory', k.typed > 0 && `${k.recalled} of ${k.typed} right without a hint`],
+    ['Flashcards', k.flashcards > 0 && `${k.recognised} of ${k.flashcards} remembered`],
+    ['After 3 weeks or more', k.delayedRecalls > 0 && `Remembered ${plural(k.delayedRecalls, 'time')}, longest break ${plural(k.longestBreakDays, 'day')}`],
+    ['Missed', k.answers > 0 && `${k.missed} of ${plural(k.answers, 'review')}${k.forgotten > 0 ? `, forgotten ${plural(k.forgotten, 'time')} after learning it` : ''}`],
+    ['Hints used', k.hintsUsed > 0 && k.hintsUsed],
+    ['How sure you felt', k.confidence],
+    ['Last review', progress?.lastReviewedAt && whenText(progress.lastReviewedAt)],
+    ['Next review', progress && (progress.isSuspended ? 'Paused' : whenText(progress.nextReviewAt))],
+  ].filter(([, value]) => value);
+  return (
+    <section>
+      <h3>What reviews show</h3>
+      {k.reasons.map((r) => <p key={r}>{r}</p>)}
+      {rows.length > 0 && <table className="vs-table is-facts"><tbody>{rows.map(([label, value]) => <tr key={label}><th scope="row">{label}</th><td>{value}</td></tr>)}</tbody></table>}
+      {history.length > 0 && (
+        <details style={{ marginTop: 6 }}>
+          <summary className="vs-muted">Review history</summary>
+          <ul className="vs-muted">{history.map((h) => <li key={h.reviewedAt}>{new Date(h.reviewedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}: {EXERCISES[h.exercise]}, <span className={h.wasCorrect ? 'vs-good' : 'vs-bad'}>{RATINGS[h.rating]}</span></li>)}</ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
+function Note({ word, onSaved }) {
+  const { notify, change } = useStudio();
   const saved = word.progress?.personalNote ?? '';
   const [text, setText] = useState(saved);
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
     try {
-      const item = word.progress ? word : (await onStudy([word]))[0]; // notes belong to words being studied
+      const item = word.progress ? word : (await change([word], { inMyWords: true }, `${word.displayWord} is in My Words`))?.items[word.id]; // notes belong to words being studied
+      if (!item) return;
       await saveNote(item.progress.userVocabularyId, text);
       notify('Note saved');
       onSaved();
@@ -45,7 +75,7 @@ function Note({ word, onStudy, onSaved }) {
 /** Everything about one word. Shows what the list already knows at once, and the rest when it arrives. */
 export default function WordPanel({ id, listed, position, total, search, onPrevious, onNext, onClose, onOpenWord, actions, onLoaded, onListChanged }) {
   const navigate = useNavigate();
-  const { say, notify, refresh } = useStudio();
+  const { say, notify, refresh, watchWords } = useStudio();
   const [prefs] = usePrefs();
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState('');
@@ -65,14 +95,13 @@ export default function WordPanel({ id, listed, position, total, search, onPrevi
   }, [id, onLoaded]);
   useEffect(() => { load(); body.current?.scrollTo(0, 0); }, [load]);
 
+  useEffect(() => watchWords(({ items }) => { if (items?.[id]) load(); }), [watchWords, id, load]);
+
   const full = detail?.requestedId === id ? detail : null;
   const word = listed ? { ...full?.item, ...listed } : full?.item;
   const name = word?.displayWord;
   useEffect(() => { if (prefs.autoPlay && name) say(name); }, [id, name, prefs.autoPlay]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const change = async (work, done) => {
-    try { await work(); if (done) notify(done); await load(); refresh(); } catch (err) { notify(messageOf(err, 'That wasn’t saved. Please try again.')); }
-  };
   const practise = (ids) => navigate('/english/vocabulary/practice?mode=Selected&start=1', { state: { wordIds: ids } });
 
   const nav = (
@@ -80,8 +109,7 @@ export default function WordPanel({ id, listed, position, total, search, onPrevi
       <IconButton icon="previous" label="Previous word (←)" disabled={!onPrevious} onClick={onPrevious} />
       <IconButton icon="next" label="Next word (→)" disabled={!onNext} onClick={onNext} />
       <span className="vs-muted vs-grow">{position >= 0 ? `${(position + 1).toLocaleString('en')} of ${total.toLocaleString('en')}` : ''}</span>
-      {word && <IconButton icon="flag" className={word.isMarkedDifficult ? 'is-difficult' : ''} label={word.isMarkedDifficult ? 'Not difficult any more (D)' : 'Mark as difficult (D)'} on={word.isMarkedDifficult} onClick={() => actions.mark(word, 'Difficult', !word.isMarkedDifficult).then(load)} />}
-      {word && <IconButton icon="save" label={word.isSaved ? 'Remove from saved (S)' : 'Save (S)'} on={word.isSaved} onClick={() => actions.mark(word, 'Saved', !word.isSaved).then(load)} />}
+      {word && <IconButton icon="save" label={word.isSaved ? 'Remove from saved (S)' : 'Save (S)'} on={word.isSaved} onClick={() => actions.save(word, !word.isSaved).then(load)} />}
       <IconButton icon="close" label="Close (Esc)" onClick={onClose} />
     </div>
   );
@@ -92,6 +120,7 @@ export default function WordPanel({ id, listed, position, total, search, onPrevi
   const examples = full?.examples ?? (word.exampleText ? [{ englishText: word.exampleText, georgianTranslation: word.exampleGeorgian }] : []);
   const related = full?.relations ?? [];
   const progress = word.progress;
+  const isMine = word.state !== 'Unseen';
 
   return (
     <aside className="vs-panel" aria-label={word.displayWord}>
@@ -107,6 +136,8 @@ export default function WordPanel({ id, listed, position, total, search, onPrevi
             <button type="button" className="vs-btn is-plain" onClick={() => say(word.displayWord, SLOW)}>Slowly</button>
           </div>
         </header>
+
+        <StatusButtons status={word.status} onChange={(status) => actions.setStatus(word, status)} />
 
         <section>
           <p className="vs-ka vs-meaning" lang="ka" tabIndex={prefs.hideGeorgian ? 0 : undefined}>{word.georgian}</p>
@@ -156,26 +187,15 @@ export default function WordPanel({ id, listed, position, total, search, onPrevi
           </section>
         ))}
 
-        {full && <Note key={`${id}-${progress?.personalNote ?? ''}`} word={word} onStudy={actions.study} onSaved={load} />}
+        {full && <Note key={`${id}-${progress?.personalNote ?? ''}`} word={word} onSaved={load} />}
+
+        {full && <Knowledge word={word} knowledge={full.knowledge} history={full.history} />}
 
         {full && (
           <section>
-            <h3>Progress</h3>
-            <p>
-              {STATES[word.state]}
-              {progress && word.state !== 'Paused' && `. Next review ${whenText(progress.nextReviewAt)}`}
-              {progress?.reviewCount > 0 && `. Right ${progress.correctCount} of ${progress.reviewCount} times`}.
-            </p>
-            {full.history.length > 0 && (
-              <details style={{ marginTop: 6 }}>
-                <summary className="vs-muted">Review history</summary>
-                <ul className="vs-muted">{full.history.map((h) => <li key={h.reviewedAt}>{new Date(h.reviewedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}: {EXERCISES[h.exercise]}, <span className={h.wasCorrect ? 'vs-good' : 'vs-bad'}>{RATINGS[h.rating]}</span></li>)}</ul>
-              </details>
-            )}
-            <div className="vs-row" style={{ marginTop: 10 }}>
+            <div className="vs-row">
               <button type="button" className="vs-btn" onClick={() => setDialog('collections')}>Collections{full.collectionIds.length > 0 ? ` (${full.collectionIds.length})` : ''}</button>
-              {progress && <button type="button" className="vs-btn is-plain" onClick={() => change(() => pauseWord(progress.userVocabularyId, !progress.isSuspended), progress.isSuspended ? 'Reviews are back on' : 'Reviews paused')}>{progress.isSuspended ? 'Resume reviews' : 'Pause reviews'}</button>}
-              {progress && !word.isOwn && <button type="button" className="vs-btn is-plain" onClick={() => change(() => removeFromMyWords(progress.userVocabularyId), 'Removed. If you add it again, your progress comes back.')}>Remove from My Words</button>}
+              {isMine && <button type="button" className="vs-btn is-plain" onClick={() => actions.setPaused(word, word.state !== 'Paused')}>{word.state === 'Paused' ? 'Resume reviews' : 'Pause reviews'}</button>}
               {word.isOwn && <button type="button" className="vs-btn is-plain" onClick={() => setDialog('edit')}>Change</button>}
               {word.isOwn && <button type="button" className="vs-btn is-plain is-danger" onClick={() => setDialog('remove')}>Delete</button>}
             </div>
@@ -194,8 +214,8 @@ export default function WordPanel({ id, listed, position, total, search, onPrevi
         {error && <LoadError message={error} onRetry={load} />}
       </div>
       <div className="vs-panel-actions">
-        {word.state === 'Unseen' && <button type="button" className="vs-btn is-primary" onClick={() => actions.study([word]).then(load)}>Add to My Words</button>}
-        <button type="button" className={`vs-btn${word.state === 'Unseen' ? '' : ' is-primary'}`} onClick={() => practise([word.id])}>Practise</button>
+        <button type="button" className={`vs-btn${isMine ? '' : ' is-primary'}`} onClick={() => actions.toggleMine(word)}>{isMine ? 'Remove from My Words' : 'Add to My Words'}</button>
+        <button type="button" className={`vs-btn${isMine ? ' is-primary' : ''}`} onClick={() => practise([word.id])}>Practise</button>
         {related.length > 0 && <button type="button" className="vs-btn" onClick={() => practise([word.id, ...new Set(related.map((r) => r.otherWordId))])}>With related words</button>}
       </div>
       {dialog === 'collections' && <CollectionDialog title={`Collections with “${word.displayWord}”`} wordIds={[word.id]} memberOf={full.collectionIds} onClose={() => setDialog(null)} onChanged={load} />}

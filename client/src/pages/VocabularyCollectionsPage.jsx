@@ -71,10 +71,11 @@ export default function VocabularyCollectionsPage() {
         {c.kind === 'Custom' && <IconButton icon="edit" label={`Rename ${c.name}`} onClick={() => setDialog({ edit: c })} />}
         {c.kind === 'Custom' && <IconButton icon="close" label={`Delete ${c.name}`} onClick={() => setDialog({ remove: c })} />}
       </div>
-      <p className="vs-muted">{[plural(c.words, 'word'), `${c.studying} in My Words`, c.due > 0 && `${c.due} due`, c.mastered > 0 && `${c.mastered} mastered`].filter(Boolean).join(' · ')}</p>
+      <p className="vs-muted">{[plural(c.words, 'word'), `${c.studying} in My Words`, c.due > 0 && `${c.due} due`, c.assessed > 0 && c.assessed < c.words && `${c.assessed} assessed`, c.mastered > 0 && `${c.mastered} mastered`].filter(Boolean).join(' · ')}</p>
       <div className="vs-row">
         <button type="button" className="vs-btn is-primary" disabled={c.words === 0} onClick={() => practise(c, c.studying < c.words && c.due === 0 ? 'mode=New&size=10' : 'mode=Mixed&size=10')}>Study</button>
         {c.difficult > 0 && c.kind === 'Custom' && <button type="button" className="vs-btn" onClick={() => practise(c, 'mode=Difficult&size=10&activity=battle')}>{c.difficult} difficult</button>}
+        {c.assessed < c.words && <button type="button" className="vs-btn" onClick={() => navigate(`${HOME}/sort?collection=${c.id}`)}>Quick sort</button>}
         <button type="button" className="vs-btn is-plain" onClick={() => navigate(`${HOME}?collection=${c.id}`)}>Open</button>
       </div>
     </article>

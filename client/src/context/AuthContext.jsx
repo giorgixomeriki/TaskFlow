@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
 import englishApi from '../services/englishApi';
+import { setSortOwner } from '../components/vocab/sortStore';
 import { EN_TOKEN_KEY, TOKEN_KEY } from '../constants';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -40,6 +41,9 @@ export function AuthProvider({ children }) {
 
     initAuth();
   }, []);
+
+  const userId = user?.id ?? null;
+  useEffect(() => setSortOwner(userId), [userId]);
 
   const login = useCallback((userData, token) => {
     localStorage.setItem(TOKEN_KEY, token);

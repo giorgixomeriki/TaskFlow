@@ -70,5 +70,20 @@ export default function useLibrary(filterKey, around) {
     pages: Object.fromEntries(Object.entries(old.pages).map(([page, items]) => [page, items.map((item) => (ids.includes(item.id) ? { ...item, ...(typeof change === 'function' ? change(item) : change) } : item))])),
   })), []);
 
-  return { ...list, isStale: list.key !== filterKey, error, reload: start, showRange, itemAt, indexOf, patch };
+  /** After a large change: the pages around a row again, without moving the list. */
+  const renew = useCallback((index) => {
+    loading.current.abort?.abort();
+    loading.current = { key: filterKey, pages: new Set(), abort: new AbortController() };
+    const page = Math.floor(index / PAGE_SIZE) + 1;
+    const near = [page - 1, page, page + 1].filter((p) => p >= 1);
+    setList((old) => ({ ...old, pages: Object.fromEntries(Object.entries(old.pages).filter(([p]) => near.includes(Number(p)))) }));
+    near.forEach((p) => load(filterKey, p));
+  }, [filterKey, load]);
+
+  /** The counts beside the filters, without touching the words. */
+  const recount = useCallback(() => {
+    browseLibrary(filterKey, { page: 1, pageSize: 1 }).then((r) => setList((old) => (old.key === filterKey ? { ...old, facets: r.facets } : old))).catch(() => {});
+  }, [filterKey]);
+
+  return { ...list, renew, recount, isStale: list.key !== filterKey, error, reload: start, showRange, itemAt, indexOf, patch };
 }

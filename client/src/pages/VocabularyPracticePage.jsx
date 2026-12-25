@@ -5,13 +5,14 @@ import LoadingSpinner from '../components/LoadingSpinner';
 import { ACTIVITIES, buildPractice, wordsToFetch } from '../components/vocab/exercises';
 import Player, { Results } from '../components/vocab/Player';
 import { useStudio } from '../components/vocab/VocabularyStudio';
-import { FIELDS, FLAGS, LEVELS, STATES, TYPES, messageOf, plural, topicName } from '../components/vocab/words';
+import { FIELDS, FLAGS, LEVELS, STAGE_NAMES, STATES, STATUSES, TYPES, messageOf, plural, topicName } from '../components/vocab/words';
 import { filterBody, filterParams, pickPracticeWords, studyWords } from '../services/vocabularyStudioService';
 
 const HOME = '/english/vocabulary';
 const MODES = {
   Mixed: ['Reviews and new', 'Mostly words that are due'], Review: ['Due for review', 'Only words that are due'], New: ['New words', 'Near your level'],
   Difficult: ['Difficult words', 'Marked or often forgotten'], Random: ['Any words', 'Chosen at random'],
+  Known: ['Words I know', 'Check that you still do'],
 };
 const SIZES = [5, 10, 15, 20];
 const GROUPS = ['Learn', 'Recall', 'Use', 'Games'];
@@ -21,7 +22,7 @@ function useSetup() {
   const { state } = useLocation();
   const wordIds = state?.wordIds;
   const mode = wordIds && params.get('mode') === 'Selected' ? 'Selected' : MODES[params.get('mode')] ? params.get('mode') : 'Mixed';
-  const activity = ACTIVITIES[params.get('activity')] ? params.get('activity') : mode === 'New' ? 'learn' : mode === 'Selected' ? 'learn' : 'mixed';
+  const activity = ACTIVITIES[params.get('activity')] ? params.get('activity') : mode === 'New' ? 'learn' : mode === 'Known' ? 'type' : mode === 'Selected' ? 'learn' : 'mixed';
   const size = mode === 'Selected' ? wordIds.length : Math.min(50, Math.max(1, Number(params.get('size')) || 10));
   const set = (change, options) => {
     const next = new URLSearchParams(params);
@@ -37,8 +38,8 @@ function Setup({ setup }) {
   const filter = filterParams(params);
   const collections = overview?.collections.filter((c) => c.words > 0) ?? [];
   const level = filter.getAll('level');
-  const others = ['search', 'type', 'topic', 'state', 'flag', 'field'].flatMap((key) => filter.getAll(key).map((v) => (
-    { search: `“${v}”`, type: TYPES[v], topic: topicName(v), state: STATES[v], flag: FLAGS[v], field: FIELDS[v] }[key])));
+  const others = ['search', 'type', 'topic', 'state', 'flag', 'field', 'status', 'stage'].flatMap((key) => filter.getAll(key).map((v) => (
+    { search: `“${v}”`, type: TYPES[v], topic: topicName(v), state: STATES[v], flag: FLAGS[v], field: FIELDS[v], status: STATUSES[v], stage: STAGE_NAMES[v] }[key])));
   const noneDue = overview?.due === 0;
   return (
     <div className="vs-page is-wide">
@@ -67,6 +68,7 @@ function Setup({ setup }) {
               </select>
               {SIZES.map((n) => <button key={n} type="button" className={`vs-chip${size === n ? ' is-on' : ''}`} aria-pressed={size === n} onClick={() => set({ size: n })}>{n} words</button>)}
               {mode === 'New' && overview && <span className="vs-muted">Suggested today: {overview.newWords.count}. {overview.newWords.reason}</span>}
+              {(mode === 'New' || mode === 'Mixed') && <span className="vs-muted">Words you marked as known aren’t offered as new.</span>}
             </div>
             {others.length > 0 && (
               <p className="vs-muted">Only from: {others.join(', ')}. <Link to={`${HOME}/practice?mode=${mode}`} style={{ textDecoration: 'underline' }}>Use all words</Link></p>
@@ -94,7 +96,8 @@ function Setup({ setup }) {
 }
 
 const nothingFor = (activity, mode) => (mode === 'Review' ? 'No words are due with these settings.'
-  : mode === 'Difficult' ? 'No difficult words yet. Mark a word with the flag, or it will appear here after you forget it a few times.'
+  : mode === 'Known' ? 'You haven’t marked any words as known with these settings.'
+  : mode === 'Difficult' ? 'No difficult words yet. Mark a word as difficult, or it will appear here after you forget it a few times.'
   : ACTIVITIES[activity].relation ? 'None of these words has a checked synonym or antonym in the library.' : 'None of these words fits this activity.');
 
 function Session({ setup }) {
@@ -141,7 +144,7 @@ function Session({ setup }) {
   }
   if (result) {
     return (
-      <Results activity={activity} result={result} words={practice.words} onSetup={leave} onOpenWord={(id) => navigate(`${HOME}/${id}`)}
+      <Results activity={activity} isCheck={mode === 'Known'} result={result} words={practice.words} onSetup={leave} onOpenWord={(id) => navigate(`${HOME}/${id}`)}
         onAgain={() => (mode === 'Selected' ? leave() : setRound({ number: round.number + 1, ids: null }))} onMissed={(ids) => setRound({ number: round.number + 1, ids })} />
     );
   }

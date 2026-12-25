@@ -1,12 +1,12 @@
 /* Vocabulary Studio. Colours come from the design tokens in index.css; the light reading theme only replaces those tokens. */
 
 .vs { display: flex; flex-direction: column; height: var(--vs-height, 80vh); min-height: 420px; position: relative; overflow: hidden; background: var(--bg); color: var(--text); line-height: 1.5; container: studio / inline-size; color-scheme: dark;
-  --stage-1: #1c5cab; --stage-2: #3987e5; --stage-3: #6da7ec; --stage-4: #b7d3f6; --vs-good: #34d399; --vs-bad: #f87171; --vs-warn: #fbbf24; --vs-tint: rgba(59, 130, 246, 0.14); --vs-mark: rgba(96, 165, 250, 0.28); }
+  --stage-1: #1c5cab; --stage-2: #3987e5; --stage-3: #6da7ec; --stage-4: #b7d3f6; --status-Known: #199e70; --status-Familiar: #3987e5; --status-Learning: #c98500; --status-Unknown: #9085e9; --status-Difficult: #e66767; --vs-good: #34d399; --vs-bad: #f87171; --vs-warn: #fbbf24; --vs-tint: rgba(59, 130, 246, 0.14); --vs-mark: rgba(96, 165, 250, 0.28); }
 .vs[data-theme="light"] {
   color-scheme: light;
   --bg: #f7f7f5; --surface: #ffffff; --surface-alt: #f1f1ee; --surface-hover: #ebebe7; --border: rgba(20, 20, 30, 0.11); --border-hover: rgba(20, 20, 30, 0.2); --border-active: rgba(20, 20, 30, 0.34);
   --text: #1b1b20; --text-secondary: #55555f; --text-muted: #6b6b75; --primary: #2563eb; --primary-light: #1d4ed8; --danger: #b91c1c;
-  --stage-1: #86b6ef; --stage-2: #5598e7; --stage-3: #256abf; --stage-4: #104281; --vs-good: #047857; --vs-bad: #b91c1c; --vs-warn: #92400e; --vs-tint: rgba(37, 99, 235, 0.09); --vs-mark: rgba(37, 99, 235, 0.17); --shadow-lg: 0 12px 40px rgba(20, 20, 40, 0.16); }
+  --stage-1: #86b6ef; --stage-2: #5598e7; --stage-3: #256abf; --stage-4: #104281; --status-Known: #1baf7a; --status-Familiar: #2a78d6; --status-Learning: #eda100; --status-Unknown: #4a3aa7; --status-Difficult: #e34948; --vs-good: #047857; --vs-bad: #b91c1c; --vs-warn: #92400e; --vs-tint: rgba(37, 99, 235, 0.09); --vs-mark: rgba(37, 99, 235, 0.17); --shadow-lg: 0 12px 40px rgba(20, 20, 40, 0.16); }
 .vs button, .vs summary, .vs select, .vs label { cursor: pointer; }
 .vs button { color: inherit; }
 .vs button:disabled { cursor: not-allowed; opacity: 0.5; }
@@ -30,7 +30,6 @@
 .vs-icon { width: 36px; height: 36px; flex-shrink: 0; display: inline-grid; place-items: center; border-radius: var(--radius-md); color: var(--text-secondary); }
 .vs-icon:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
 .vs-icon.is-on { color: var(--primary-light); }
-.vs-icon.is-difficult { color: var(--vs-warn); }
 .vs-icon svg, .vs-btn svg { width: 18px; height: 18px; flex-shrink: 0; }
 
 /* Head */
@@ -119,7 +118,8 @@
 .vs-pick { display: grid; place-items: center; width: 36px; height: 36px; margin-left: -8px; }
 .vs-ghost { position: absolute; left: 16px; right: 30%; height: 14px; border-radius: 4px; background: var(--surface-hover); }
 .vs-empty { max-width: 420px; margin: 9vh auto; padding: 0 20px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.vs-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--border-hover); background: var(--surface); }
+.vs-menu.is-up > div { top: auto; bottom: 42px; width: 230px; padding: 6px; gap: 0; }
+.vs-bulk { display: flex; flex-direction: column; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--border-hover); background: var(--surface); }
 
 /* One word */
 .vs-panel { width: min(44%, 460px); flex-shrink: 0; display: flex; flex-direction: column; border-left: 1px solid var(--border); background: var(--surface); animation: vs-in 0.18s var(--ease); }
@@ -140,6 +140,43 @@
 .vs-panel textarea, .vs-input { width: 100%; padding: 10px 12px; font-size: 1rem; line-height: 1.45; color: var(--text); background: var(--bg); border: 1px solid var(--border-hover); border-radius: var(--radius-md); resize: vertical; }
 .vs-panel-actions { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); }
 .vs-panel-actions .vs-btn { flex: 1; min-height: 42px; }
+
+/* How well a word is known: always a shape and a name beside the colour */
+.vs-dot { width: 16px; height: 16px; flex-shrink: 0; color: var(--text-muted); }
+.vs-dot.is-Known { color: var(--status-Known); } .vs-dot.is-Familiar { color: var(--status-Familiar); } .vs-dot.is-Learning { color: var(--status-Learning); }
+.vs-dot.is-Difficult { color: var(--status-Difficult); } .vs-dot.is-Unknown { color: var(--status-Unknown); }
+.vs-status { position: relative; display: inline-flex; align-items: center; gap: 7px; width: 112px; height: 34px; padding: 0 9px; flex-shrink: 0; font-size: 0.82rem; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.vs-status:hover { border-color: var(--border-active); background: var(--surface-hover); }
+.vs-status:focus-within { outline: 2px solid var(--primary-light); outline-offset: 1px; }
+.vs-status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs .vs-status select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 1rem; }
+.vs-statuses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.vs-statuses button { display: flex; align-items: center; gap: 7px; min-height: 38px; padding: 6px 10px; font-size: 0.86rem; border: 1px solid var(--border-hover); border-radius: var(--radius-md); }
+.vs-statuses button:hover { border-color: var(--border-active); }
+.vs-statuses button.is-on { border-color: var(--primary); background: var(--vs-tint); font-weight: 600; }
+.vs-choice .vs-dot { width: 14px; height: 14px; }
+.vs-choice .vs-dot + span { flex: 1; min-width: 0; }
+.vs-check { display: inline-flex; align-items: center; gap: 9px; font-size: 0.88rem; color: var(--text-secondary); }
+.vs-check input { width: 18px; height: 18px; accent-color: #2563eb; flex-shrink: 0; }
+.vs-under { text-decoration: underline; }
+
+/* Quick sort */
+.vs-sort { flex: 1; width: 100%; max-width: 620px; min-height: 0; margin: 0 auto; padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 12px; }
+.vs-sort-card { flex: 1; min-height: 0; max-height: 440px; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px; text-align: center; }
+.vs-sort-word { flex: 1; min-height: 0; width: 100%; overflow-y: auto; display: flex; flex-direction: column; justify-content: safe center; align-items: center; gap: 14px; }
+.vs-sort-card h1 { font-size: clamp(1.7rem, 7cqi, 2.6rem); font-weight: 750; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.vs-sort-ka { font-size: 1.2rem; overflow-wrap: anywhere; }
+.vs-sort-card .vs-row { justify-content: center; }
+.vs-decisions { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.vs-decisions button { grid-column: span 3; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 14px; text-align: left; font-weight: 600; font-size: 0.95rem; line-height: 1.25; border: 1px solid var(--border-hover); border-radius: var(--radius-md); background: var(--surface); touch-action: manipulation; }
+.vs-decisions button span { flex: 1; }
+.vs-decisions button .vs-dot { width: 20px; height: 20px; }
+.vs-decisions button:hover:not(:disabled) { border-color: var(--border-active); background: var(--surface-hover); }
+.vs-decisions button:active:not(:disabled), .vs-decisions button.is-on { border-color: var(--primary); background: var(--vs-tint); }
+.vs-decisions .is-unknown { grid-column: 1 / -1; min-height: 46px; }
+.vs-sort-nav { justify-content: space-between; }
+
+.vs:has(.vs-bulk) .vs-toast { bottom: 128px; }
 
 /* Dialogs */
 .vs dialog { margin: auto; width: min(440px, calc(100vw - 28px)); max-height: 84vh; padding: 20px; color: var(--text); background: var(--surface); border: 1px solid var(--border-hover); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
@@ -199,6 +236,9 @@ button.vs-tile:hover:not(:disabled) { border-color: var(--primary); }
 .vs-table th, .vs-table td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--border); }
 .vs-table .is-number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .vs-table .vs-meter { min-width: 110px; }
+.vs-table.is-facts th { width: 42%; vertical-align: top; }
+a.vs-stage { display: block; }
+a.vs-stage:hover { border-color: var(--primary); }
 
 .vs-narrow { display: none; }
 @container studio (max-width: 1080px) {
@@ -208,6 +248,8 @@ button.vs-tile:hover:not(:disabled) { border-color: var(--primary); }
   .vs-shade { position: absolute; inset: 0; z-index: 35; background: rgba(0, 0, 0, 0.5); }
 }
 @container words (max-width: 720px) {
+  .vs-status { width: 38px; padding: 0; justify-content: center; }
+  .vs-status span { display: none; }
   .vs-tools { padding: 10px 12px 8px; flex-flow: row wrap; align-items: center; gap: 6px; }
   .vs-tools > .vs-row { display: contents; }
   .vs-tools .vs-grow { display: none; }
@@ -233,7 +275,22 @@ button.vs-tile:hover:not(:disabled) { border-color: var(--primary); }
   .vs-page { padding: 16px 12px 40px; }
   .vs-play { padding: 10px 12px 28px; }
   .vs-question { padding: 20px 16px; min-height: 150px; }
-  .vs-pair { grid-template-columns: 1fr; }
+  .vs-form .vs-pair { grid-template-columns: 1fr 1fr; }
+  .vs-form select { min-width: 0; width: 100%; }
+  .vs-status, .vs-status:hover { width: 44px; height: 44px; border-color: transparent; }
+  .vs-status .vs-dot { width: 19px; height: 19px; }
+  .vs-statuses button { min-height: 44px; }
+  .vs-check { min-height: 40px; }
+  .vs-sort { padding: 10px 12px 12px; gap: 9px; }
+  .vs-sort-card { padding: 14px; gap: 12px; max-height: none; }
+  .vs-decisions button { padding: 8px 11px; font-size: 0.9rem; }
+  .vs-bulk { padding: 8px 12px; }
+  .vs-bulk .vs-row { gap: 6px; }
+  .vs-bulk .vs-btn { padding: 6px 8px; font-size: 0.82rem; white-space: nowrap; }
+  .vs-bulk .vs-row:first-child { gap: 0; }
+  .vs-bulk select { width: auto; max-width: 112px; }
+  .vs-sort-nav { flex-wrap: nowrap; gap: 4px; white-space: nowrap; }
+  .vs-sort-nav .vs-btn { padding: 6px; }
   .vs-menu > div { position: fixed; right: 12px; top: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .vs * { transition: none !important; animation: none !important; } }

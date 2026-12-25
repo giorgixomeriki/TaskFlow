@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Highlight from './Highlight';
 import { IconButton } from './Icon';
+import { StatusSelect } from './Status';
 import { useStudio } from './VocabularyStudio';
 import { STATES, TYPES, shortGeorgian, topicName, whenText } from './words';
 
@@ -10,8 +11,8 @@ const EXTRA_ROWS = 6;
 
 function stateText(word) {
   if (word.isDue) return ['Due', 'is-due'];
+  if (word.stage === 'Retained') return ['Mastered', 'is-mastered'];
   if (word.state === 'Unseen') return ['', ''];
-  if (word.state === 'Mastered') return ['Mastered', 'is-mastered'];
   return [word.state === 'Paused' ? 'Paused' : whenText(word.progress?.nextReviewAt), ''];
 }
 
@@ -21,8 +22,8 @@ function Row({ word, search, view, isOpen, selection, actions, style }) {
   const detailed = view === 'detailed';
   const isPicked = selection?.has(word.id);
   const add = word.state === 'Unseen'
-    ? <IconButton icon="plus" label={`Add ${word.displayWord} to My Words`} onClick={() => actions.study([word])} />
-    : <IconButton icon="check" label={`${word.displayWord} is in My Words`} on filled={false} onClick={() => actions.open(word)} />;
+    ? <IconButton icon="plus" label={`Add ${word.displayWord} to My Words`} onClick={() => actions.toggleMine(word)} />
+    : <IconButton icon="check" className="is-mine" label={`Remove ${word.displayWord} from My Words`} on filled={false} onClick={() => actions.toggleMine(word)} />;
   return (
     <div className={`vs-item${isOpen ? ' is-open' : ''}${detailed ? ' is-detailed' : ''}`} style={style} data-id={word.id} role="listitem">
       {selection && <label className="vs-pick"><input type="checkbox" checked={isPicked} onChange={(e) => actions.pick(word.id, e.nativeEvent.shiftKey)} aria-label={`Select ${word.displayWord}`} /></label>}
@@ -42,8 +43,9 @@ function Row({ word, search, view, isOpen, selection, actions, style }) {
       </button>
       <span className="vs-row vs-wide" style={{ gap: 0 }}>
         <IconButton icon="sound" label={`Say ${word.displayWord}`} onClick={() => say(word.displayWord)} />
-        <IconButton icon="save" label={word.isSaved ? `Remove ${word.displayWord} from saved` : `Save ${word.displayWord}`} on={word.isSaved} onClick={() => actions.mark(word, 'Saved', !word.isSaved)} />
+        <IconButton icon="save" label={word.isSaved ? `Remove ${word.displayWord} from saved` : `Save ${word.displayWord}`} on={word.isSaved} onClick={() => actions.save(word, !word.isSaved)} />
       </span>
+      {!selection && <StatusSelect word={word} onChange={(status) => actions.setStatus(word, status)} />}
       {add}
     </div>
   );

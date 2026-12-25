@@ -10,6 +10,8 @@ const PATHS = {
   check: 'm5 12.5 4.5 4.5L19 7.5',
   filter: 'M4 6h16M7 12h10M10 18h4',
   settings: 'M4 7h9m5 0h2M4 17h3m5 0h8M15.5 4.5v5M9.5 14.5v5',
+  minus: 'M5 12h14',
+  undo: 'M8 5 3.5 9.5 8 14M4 9.5h10a5.5 5.5 0 0 1 0 11h-3',
   play: 'M7 4.5v15l12-7.5-12-7.5Z',
   folder: 'M3 6h6l2 2.5h10V19H3V6Z',
   edit: 'M4 20l1-4L16.5 4.5l3 3L8 19l-4 1Z',

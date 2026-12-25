@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { useStudio } from './VocabularyStudio';
-import { FIELDS, FLAGS, LEVELS, MULTI_WORD, STATES, TYPES, topicName } from './words';
+import { StatusIcon } from './Status';
+import { FIELDS, FLAGS, LEVELS, MULTI_WORD, STAGE_NAMES, STATES, STATUSES, TYPES, topicName } from './words';
 
 /** Ready-made filters. Each replaces the whole filter, so one click always leads to the same place. */
 const VIEWS = [
   ['All words', '', (o) => o.libraryWords],
   ['My Words', 'flag=InMyWords', (o) => o.myWords],
   ['Due for review', 'flag=Due&sort=NextReview', (o) => o.due],
-  ['Difficult', 'flag=Difficult&sort=MostForgotten', (o) => o.difficult],
+  ['Difficult or forgotten', 'flag=Difficult&sort=MostForgotten', (o) => o.difficult],
   ['Saved', 'flag=Saved', (o) => o.collections.find((c) => c.kind === 'Saved')?.words ?? 0],
-  ['Mastered', 'state=Mastered'],
+  ['Mastered', 'stage=Retained'],
   ['Phrasal verbs', 'type=PhrasalVerb'],
   ['Idioms', 'type=Idiom'],
   ['Collocations', 'type=Collocation'],
@@ -17,10 +18,10 @@ const VIEWS = [
 
 const SHOWN_TOPICS = 8;
 
-function Choice({ label, count, on, onClick }) {
+function Choice({ label, icon, count, on, onClick }) {
   return (
     <button type="button" className={`vs-choice${on ? ' is-on' : ''}`} aria-pressed={on} onClick={onClick} disabled={!on && count === 0}>
-      <span>{label}</span>{count !== undefined && <span className="vs-count">{count.toLocaleString('en')}</span>}
+      {icon}<span>{label}</span>{count !== undefined && <span className="vs-count">{count.toLocaleString('en')}</span>}
     </button>
   );
 }
@@ -54,6 +55,14 @@ export default function Rail({ params, facets, isShown, onView, onToggle }) {
         </section>
       )}
       <section>
+        <h3>How well I know it</h3>
+        {Object.entries(STATUSES).map(([s, label]) => <Choice key={s} icon={<StatusIcon status={s} />} label={label} count={countOf('statuses', s)} on={has('status', s)} onClick={() => onToggle('status', s)} />)}
+      </section>
+      <section>
+        <h3>What reviews show</h3>
+        {['Recognized', 'Recalled', 'Retained'].map((s) => <Choice key={s} label={STAGE_NAMES[s]} count={countOf('stages', s)} on={has('stage', s)} onClick={() => onToggle('stage', s)} />)}
+      </section>
+      <section>
         <h3>Level</h3>
         <div className="vs-levels">
           {LEVELS.map((l) => (
@@ -62,9 +71,10 @@ export default function Rail({ params, facets, isShown, onView, onToggle }) {
         </div>
       </section>
       <section>
-        <h3>Progress</h3>
-        {Object.entries(STATES).map(([s, label]) => <Choice key={s} label={label} count={countOf('states', s)} on={has('state', s)} onClick={() => onToggle('state', s)} />)}
-        {['Studied', 'Forgotten', 'RecentlyAdded', 'Own'].map((f) => <Choice key={f} label={FLAGS[f]} count={countOf('flags', f)} on={has('flag', f)} onClick={() => onToggle('flag', f)} />)}
+        <h3>My Words</h3>
+        <Choice label="In My Words" count={countOf('flags', 'InMyWords')} on={has('flag', 'InMyWords')} onClick={() => onToggle('flag', 'InMyWords')} />
+        {['Unseen', 'Paused'].map((s) => <Choice key={s} label={STATES[s]} count={countOf('states', s)} on={has('state', s)} onClick={() => onToggle('state', s)} />)}
+        {['Due', 'Forgotten', 'RecentlyAdded', 'Own'].map((f) => <Choice key={f} label={FLAGS[f]} count={countOf('flags', f)} on={has('flag', f)} onClick={() => onToggle('flag', f)} />)}
       </section>
       <section>
         <h3>Kind of word</h3>

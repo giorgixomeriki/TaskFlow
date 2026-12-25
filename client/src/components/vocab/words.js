@@ -7,9 +7,15 @@ export const TYPES = {
 };
 export const MULTI_WORD = ['PhrasalVerb', 'Idiom', 'Collocation', 'Phrase', 'Expression'];
 
-export const STATES = { Unseen: 'Not studied yet', Learning: 'Learning', Review: 'In review', Mastered: 'Mastered', Paused: 'Paused' };
+/** What the learner says. The order is also the order of the number keys. */
+export const STATUSES = { Known: 'Known', Familiar: 'Familiar', Learning: 'Learning', Difficult: 'Difficult', Unknown: 'Unknown', NotAssessed: 'Not assessed' };
+export const STATUS_ORDER = ['Known', 'Familiar', 'Learning', 'Difficult', 'Unknown'];
+export const STATUS_KEYS = { 1: 'Known', 2: 'Familiar', 3: 'Learning', 4: 'Difficult', 5: 'Unknown', 0: 'NotAssessed' };
+/** What review answers prove. */
+export const STAGE_NAMES = { Unseen: 'Never studied', Added: 'Added, not tested', Recognized: 'Practised', Recalled: 'Recalled', Retained: 'Mastered' };
+export const STATES = { Unseen: 'Not in My Words', Learning: 'Reviewed often', Review: 'Reviewed now and then', Mastered: 'Reviewed rarely', Paused: 'Reviews paused' };
 export const FLAGS = {
-  InMyWords: 'My Words', Due: 'Due for review', Difficult: 'Difficult', Forgotten: 'Forgotten before', Saved: 'Saved', Studied: 'Studied before', RecentlyAdded: 'Added in the last 2 weeks', Own: 'Added by me',
+  InMyWords: 'My Words', Due: 'Due for review', Difficult: 'Difficult or often forgotten', Forgotten: 'Missed before', Saved: 'Saved', Studied: 'Studied before', RecentlyAdded: 'Added in the last 2 weeks', Own: 'Added by me',
 };
 export const FIELDS = { General: 'General English', Professional: 'Professional English' };
 export const SORTS = {
