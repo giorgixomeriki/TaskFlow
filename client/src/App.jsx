@@ -26,7 +26,11 @@ import MonthlyProgressPage     from './pages/MonthlyProgressPage';
 import LearningPage            from './pages/LearningPage';
 import PracticeSessionPage     from './pages/PracticeSessionPage';
 import LearningProgressPage    from './pages/LearningProgressPage';
-import EnglishVocabularyPage   from './pages/EnglishVocabularyPage';
+import VocabularyStudio        from './components/vocab/VocabularyStudio';
+import VocabularyWordsPage     from './pages/VocabularyWordsPage';
+import VocabularyPracticePage  from './pages/VocabularyPracticePage';
+import VocabularyCollectionsPage from './pages/VocabularyCollectionsPage';
+import VocabularyProgressPage  from './pages/VocabularyProgressPage';
 import VocabularyMatchingPage  from './pages/VocabularyMatchingPage';
 import EnglishReviewPage       from './pages/EnglishReviewPage';
 import EnglishProgressPage     from './pages/EnglishProgressPage';
@@ -77,9 +81,14 @@ export default function App() {
         <Route element={<EnglishLayout />}>
           <Route path="/english"            element={<EnglishTodayPage />} />
           <Route path="/english/session"    element={<DailySessionPage />} />
-          <Route path="/english/vocabulary" element={<EnglishVocabularyPage />} />
           <Route path="/english/vocabulary/matching" element={<VocabularyMatchingPage />} />
-          <Route path="/english/vocabulary/:id" element={<EnglishVocabularyPage />} />
+          <Route path="/english/vocabulary" element={<VocabularyStudio />}>
+            {/* One route for the list and an open word, so the list stays as it is behind it. */}
+            <Route path=":id?" element={<VocabularyWordsPage />} />
+            <Route path="practice" element={<VocabularyPracticePage />} />
+            <Route path="collections" element={<VocabularyCollectionsPage />} />
+            <Route path="progress" element={<VocabularyProgressPage />} />
+          </Route>
           <Route path="/english/review"     element={<EnglishReviewPage />} />
           <Route path="/english/grammar"        element={<GrammarPage />} />
           <Route path="/english/grammar/:slug"  element={<GrammarPage />} />

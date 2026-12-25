@@ -1,0 +1,199 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import LoadError from '../LoadError';
+import { getLibraryWord, pauseWord, removeFromMyWords, removeOwnWord, saveNote } from '../../services/vocabularyStudioService';
+import { CollectionDialog, OwnWordDialog } from './Dialogs';
+import Highlight from './Highlight';
+import { IconButton } from './Icon';
+import { usePrefs } from './usePrefs';
+import { useStudio } from './VocabularyStudio';
+import { STATES, TYPES, messageOf, topicName, whenText } from './words';
+
+const RELATIONS = [['Synonym', 'Similar meaning'], ['Antonym', 'Opposite'], ['WordFamily', 'Word family'], ['ConfusedWith', 'Easy to confuse with'], ['Related', 'Related']];
+const EXERCISES = { Recognition: 'Recognised', SelfRatedFlashcard: 'Flashcard', ReverseRecall: 'Typed from memory', ContextFill: 'Used in a sentence' };
+const RATINGS = { Again: 'forgot', Hard: 'hard', Good: 'good', Easy: 'easy' };
+const SLOW = 0.6;
+
+function Note({ word, onStudy, onSaved }) {
+  const { notify } = useStudio();
+  const saved = word.progress?.personalNote ?? '';
+  const [text, setText] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      const item = word.progress ? word : (await onStudy([word]))[0]; // notes belong to words being studied
+      await saveNote(item.progress.userVocabularyId, text);
+      notify('Note saved');
+      onSaved();
+    } catch (err) { notify(messageOf(err, 'The note wasn’t saved. Please try again.')); } finally { setBusy(false); }
+  };
+  return (
+    <section>
+      <h3><label htmlFor="vs-note">My note</label></h3>
+      <textarea id="vs-note" rows={2} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Where you saw it, a trick to remember it…" />
+      {text.trim() !== saved && (
+        <div className="vs-row" style={{ marginTop: 8 }}>
+          <button type="button" className="vs-btn is-primary" disabled={busy} onClick={save}>Save note</button>
+          {!word.progress && <span className="vs-muted">This also adds the word to My Words.</span>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Everything about one word. Shows what the list already knows at once, and the rest when it arrives. */
+export default function WordPanel({ id, listed, position, total, search, onPrevious, onNext, onClose, onOpenWord, actions, onLoaded, onListChanged }) {
+  const navigate = useNavigate();
+  const { say, notify, refresh } = useStudio();
+  const [prefs] = usePrefs();
+  const [detail, setDetail] = useState(null);
+  const [error, setError] = useState('');
+  const [dialog, setDialog] = useState(null);
+  const body = useRef(null);
+
+  const wanted = useRef(id);
+  wanted.current = id;
+  const load = useCallback(async () => {
+    setError('');
+    try {
+      const result = await getLibraryWord(id);
+      if (wanted.current !== id) return;
+      setDetail({ ...result, requestedId: id });
+      onLoaded(id, result.item); // the list shows the same, newest state
+    } catch (err) { if (wanted.current === id) setError(messageOf(err, 'This word could not be loaded.')); }
+  }, [id, onLoaded]);
+  useEffect(() => { load(); body.current?.scrollTo(0, 0); }, [load]);
+
+  const full = detail?.requestedId === id ? detail : null;
+  const word = listed ? { ...full?.item, ...listed } : full?.item;
+  const name = word?.displayWord;
+  useEffect(() => { if (prefs.autoPlay && name) say(name); }, [id, name, prefs.autoPlay]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const change = async (work, done) => {
+    try { await work(); if (done) notify(done); await load(); refresh(); } catch (err) { notify(messageOf(err, 'That wasn’t saved. Please try again.')); }
+  };
+  const practise = (ids) => navigate('/english/vocabulary/practice?mode=Selected&start=1', { state: { wordIds: ids } });
+
+  const nav = (
+    <div className="vs-panel-nav">
+      <IconButton icon="previous" label="Previous word (←)" disabled={!onPrevious} onClick={onPrevious} />
+      <IconButton icon="next" label="Next word (→)" disabled={!onNext} onClick={onNext} />
+      <span className="vs-muted vs-grow">{position >= 0 ? `${(position + 1).toLocaleString('en')} of ${total.toLocaleString('en')}` : ''}</span>
+      {word && <IconButton icon="flag" className={word.isMarkedDifficult ? 'is-difficult' : ''} label={word.isMarkedDifficult ? 'Not difficult any more (D)' : 'Mark as difficult (D)'} on={word.isMarkedDifficult} onClick={() => actions.mark(word, 'Difficult', !word.isMarkedDifficult).then(load)} />}
+      {word && <IconButton icon="save" label={word.isSaved ? 'Remove from saved (S)' : 'Save (S)'} on={word.isSaved} onClick={() => actions.mark(word, 'Saved', !word.isSaved).then(load)} />}
+      <IconButton icon="close" label="Close (Esc)" onClick={onClose} />
+    </div>
+  );
+
+  if (error && !word) return <aside className="vs-panel" aria-label="Word">{nav}<LoadError message={error} onRetry={load} /></aside>;
+  if (!word) return <aside className="vs-panel" aria-label="Word" aria-busy="true">{nav}</aside>;
+
+  const examples = full?.examples ?? (word.exampleText ? [{ englishText: word.exampleText, georgianTranslation: word.exampleGeorgian }] : []);
+  const related = full?.relations ?? [];
+  const progress = word.progress;
+
+  return (
+    <aside className="vs-panel" aria-label={word.displayWord}>
+      {nav}
+      <div className="vs-panel-body" ref={body}>
+        <header>
+          <h2 lang="en">{word.displayWord}</h2>
+          <p className="vs-muted">
+            {[word.ipa, TYPES[word.partOfSpeech].toLowerCase(), word.level, full?.register?.toLowerCase(), word.isOwn ? 'added by you' : null].filter(Boolean).join(' · ')}
+          </p>
+          <div className="vs-row" style={{ marginTop: 10 }}>
+            <button type="button" className="vs-btn" onClick={() => say(word.displayWord)}>Listen</button>
+            <button type="button" className="vs-btn is-plain" onClick={() => say(word.displayWord, SLOW)}>Slowly</button>
+          </div>
+        </header>
+
+        <section>
+          <p className="vs-ka vs-meaning" lang="ka" tabIndex={prefs.hideGeorgian ? 0 : undefined}>{word.georgian}</p>
+          {word.definition && <p lang="en" style={{ marginTop: 6 }}>{word.definition}</p>}
+          {full?.pastSimple && <p className="vs-muted" style={{ marginTop: 6 }} lang="en">{word.displayWord}, {full.pastSimple}, {full.pastParticiple}</p>}
+        </section>
+
+        {examples.length > 0 && (
+          <section>
+            <h3>Examples</h3>
+            <ul>
+              {examples.map((e) => (
+                <li key={e.englishText} className="vs-example">
+                  <div className="vs-grow">
+                    <p lang="en"><Highlight text={e.englishText} search={word.displayWord} /></p>
+                    {e.georgianTranslation && <p className="vs-ka" lang="ka">{e.georgianTranslation}</p>}
+                  </div>
+                  <IconButton icon="sound" label="Say this sentence" onClick={() => say(e.englishText)} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {full?.memoryTip && <section><h3>Memory tip</h3><p>{full.memoryTip}</p></section>}
+
+        {RELATIONS.map(([type, title]) => {
+          const words = related.filter((r) => r.type === type);
+          return words.length > 0 && (
+            <section key={type}>
+              <h3>{title}</h3>
+              <div className="vs-row">{words.map((r) => <button key={r.otherWordId} type="button" className="vs-link" lang="en" onClick={() => onOpenWord(r.otherWordId)} title={r.notes ?? undefined}>{r.otherWordDisplayWord}</button>)}</div>
+              {type === 'ConfusedWith' && words.filter((r) => r.notes).map((r) => <p key={r.otherWordId} className="vs-muted" style={{ marginTop: 6 }}>{r.notes}</p>)}
+            </section>
+          );
+        })}
+        {[['Other meanings', full?.otherMeanings], ['In expressions', full?.inPhrases]].map(([title, words]) => words?.length > 0 && (
+          <section key={title}>
+            <h3>{title}</h3>
+            <div className="vs-row">{words.map((w) => <button key={w.id} type="button" className="vs-link" onClick={() => onOpenWord(w.id)}><b lang="en">{w.displayWord}</b><span className="vs-ka" lang="ka">{w.georgian}</span></button>)}</div>
+          </section>
+        ))}
+
+        {full && <Note key={`${id}-${progress?.personalNote ?? ''}`} word={word} onStudy={actions.study} onSaved={load} />}
+
+        {full && (
+          <section>
+            <h3>Progress</h3>
+            <p>
+              {STATES[word.state]}
+              {progress && word.state !== 'Paused' && `. Next review ${whenText(progress.nextReviewAt)}`}
+              {progress?.reviewCount > 0 && `. Right ${progress.correctCount} of ${progress.reviewCount} times`}.
+            </p>
+            {full.history.length > 0 && (
+              <details style={{ marginTop: 6 }}>
+                <summary className="vs-muted">Review history</summary>
+                <ul className="vs-muted">{full.history.map((h) => <li key={h.reviewedAt}>{new Date(h.reviewedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}: {EXERCISES[h.exercise]}, <span className={h.wasCorrect ? 'vs-good' : 'vs-bad'}>{RATINGS[h.rating]}</span></li>)}</ul>
+              </details>
+            )}
+            <div className="vs-row" style={{ marginTop: 10 }}>
+              <button type="button" className="vs-btn" onClick={() => setDialog('collections')}>Collections{full.collectionIds.length > 0 ? ` (${full.collectionIds.length})` : ''}</button>
+              {progress && <button type="button" className="vs-btn is-plain" onClick={() => change(() => pauseWord(progress.userVocabularyId, !progress.isSuspended), progress.isSuspended ? 'Reviews are back on' : 'Reviews paused')}>{progress.isSuspended ? 'Resume reviews' : 'Pause reviews'}</button>}
+              {progress && !word.isOwn && <button type="button" className="vs-btn is-plain" onClick={() => change(() => removeFromMyWords(progress.userVocabularyId), 'Removed. If you add it again, your progress comes back.')}>Remove from My Words</button>}
+              {word.isOwn && <button type="button" className="vs-btn is-plain" onClick={() => setDialog('edit')}>Change</button>}
+              {word.isOwn && <button type="button" className="vs-btn is-plain is-danger" onClick={() => setDialog('remove')}>Delete</button>}
+            </div>
+            {dialog === 'remove' && (
+              <div className="vs-verdict" style={{ marginTop: 10 }}>
+                <p>Delete “{word.displayWord}” from your words?</p>
+                <div className="vs-row">
+                  <button type="button" className="vs-btn is-danger" onClick={() => removeOwnWord(word.id).then(() => { notify('Word deleted'); refresh(); onClose(); onListChanged(); }).catch((err) => notify(messageOf(err, 'It wasn’t deleted. Please try again.')))}>Delete word</button>
+                  <button type="button" className="vs-btn" onClick={() => setDialog(null)}>Keep it</button>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+        {word.topics.length > 0 && <p className="vs-muted">{word.topics.map(topicName).join(', ')}</p>}
+        {error && <LoadError message={error} onRetry={load} />}
+      </div>
+      <div className="vs-panel-actions">
+        {word.state === 'Unseen' && <button type="button" className="vs-btn is-primary" onClick={() => actions.study([word]).then(load)}>Add to My Words</button>}
+        <button type="button" className={`vs-btn${word.state === 'Unseen' ? '' : ' is-primary'}`} onClick={() => practise([word.id])}>Practise</button>
+        {related.length > 0 && <button type="button" className="vs-btn" onClick={() => practise([word.id, ...new Set(related.map((r) => r.otherWordId))])}>With related words</button>}
+      </div>
+      {dialog === 'collections' && <CollectionDialog title={`Collections with “${word.displayWord}”`} wordIds={[word.id]} memberOf={full.collectionIds} onClose={() => setDialog(null)} onChanged={load} />}
+      {dialog === 'edit' && <OwnWordDialog word={{ ...word, exampleText: examples[0]?.englishText }} onClose={() => setDialog(null)} onOpen={(w) => { setDialog(null); onOpenWord(w.id); }} onSaved={() => { setDialog(null); notify('Word saved'); load(); onListChanged(); }} />}
+    </aside>
+  );
+}

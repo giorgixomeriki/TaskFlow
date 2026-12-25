@@ -1,10 +1,5 @@
 import englishApi from './englishApi';
 
-export const searchVocabulary = async (params = {}) => {
-  const { data } = await englishApi.get('/vocabulary', { params });
-  return data; // PagedResult<VocabularyWordSummaryDto>
-};
-
 export const getVocabularyProgress = async () => {
   const { data } = await englishApi.get('/vocabulary/progress');
   return data;
@@ -12,11 +7,6 @@ export const getVocabularyProgress = async () => {
 
 export const getVocabularyTopics = async () => {
   const { data } = await englishApi.get('/vocabulary/topics');
-  return data;
-};
-
-export const getVocabularyWordDetail = async (id) => {
-  const { data } = await englishApi.get(`/vocabulary/${id}`);
   return data;
 };
 
