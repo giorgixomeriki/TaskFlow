@@ -9,9 +9,10 @@ import {
   answerLearnItem, completeLearnSession, disputeLearnItem, getLearnHint, getLearnSession, messageFrom,
 } from '../services/englishLearnService';
 
-const CAN_REVEAL = ['Choice', 'Fill', 'Order', 'Correct', 'Spot', 'Translate', 'Transform', 'Dictation'];
+const CAN_REVEAL = ['Choice', 'Fill', 'Order', 'Correct', 'Spot', 'Translate', 'Transform', 'Dictation', 'Cloze'];
 const OPEN_ENDED = ['Translate', 'Transform', 'Correct', 'Order']; // more than one good answer is possible
-const NO_FEEDBACK = ['Lesson', 'WordCard', 'Module'];
+const NO_FEEDBACK = ['Lesson', 'WordCard', 'Module', 'Story'];
+const GAMES = ['Match', 'Sort']; // played to the end, so there is no single answer to show
 const MAX_RESPONSE_MS = 10 * 60 * 1000;
 
 const nextOpen = (items) => items.find((i) => !i.feedback)?.id ?? null;
@@ -51,8 +52,8 @@ function Feedback({ item, pace, busy, onDispute, onContinue }) {
     ? 'Taken out of your results'
     : item.type === 'Write'
     ? 'Compare it with this example'
-    : item.type === 'Match'
-      ? (feedback.isCorrect ? 'All matched at the first try' : 'All matched, with a few second tries')
+    : GAMES.includes(item.type)
+      ? (feedback.isCorrect ? 'All right at the first try' : 'Done, with a few misses')
       : feedback.isCorrect
         ? 'Correct'
         : feedback.isSpellingSlip ? 'Almost: check the spelling' : 'Not quite';
@@ -68,7 +69,7 @@ function Feedback({ item, pace, busy, onDispute, onContinue }) {
           <div><span className="en-label">{item.options ? 'You chose' : 'You wrote'}</span>{feedback.diff ? <Diff parts={feedback.diff} /> : <p>{feedback.answer}</p>}</div>
         )}
         {item.speak && item.type !== 'Dictation' && <p><span className="en-label">What was said</span><br />{item.speak}</p>}
-        {item.type !== 'Match' && feedback.correctAnswer && (
+        {item.type !== 'Match' && feedback.correctAnswer && (item.type !== 'Sort' || !feedback.isCorrect) && (
           <p><span className="en-label">{item.type === 'Write' ? 'Example' : 'Answer'}</span><br /><strong>{feedback.correctAnswer}</strong></p>
         )}
         {feedback.choiceNote && <p>{feedback.choiceNote}</p>}
@@ -80,7 +81,7 @@ function Feedback({ item, pace, busy, onDispute, onContinue }) {
           </fieldset>
         )}
         {feedback.isDisputed && <p className="en-muted">It counts neither as right nor as wrong. The answer above is still worth knowing.</p>}
-        {feedback.isCorrect === false && !item.isRetry && item.type !== 'Match' && !isDiagnostic && (
+        {feedback.isCorrect === false && !item.isRetry && !GAMES.includes(item.type) && !isDiagnostic && (
           <p className="en-muted">Saved to your mistakes. You’ll get another go at the end.</p>
         )}
         {isDiagnostic && <p className="en-muted">This only helps to find your level. It isn’t a mistake to repeat.</p>}
@@ -89,7 +90,7 @@ function Feedback({ item, pace, busy, onDispute, onContinue }) {
       </div>
       <div className="en-row">
         <button type="button" ref={buttonRef} className="btn-gradient en-main" onClick={onContinue}>Continue</button>
-        {item.type !== 'Match' && feedback.correctAnswer && <SpeakButton text={feedback.correctAnswer} label="Hear it" />}
+        {!GAMES.includes(item.type) && feedback.correctAnswer && <SpeakButton text={feedback.correctAnswer} label="Hear it" />}
         {canDispute && <button type="button" className="en-ghost" disabled={busy} onClick={onDispute}>My answer is right too</button>}
       </div>
     </div>
@@ -100,15 +101,37 @@ const SKILL_LABELS = { Recognition: 'Recognising (multiple choice)', Recall: 'Re
 
 function plural(n, one, many) { return `${n} ${n === 1 ? one : many}`; }
 
+/** Falls with every question answered right on the first try, without a hint. */
+function BossBar({ items }) {
+  const questions = items.filter((i) => !i.isRetry && !i.feedback?.isDisputed);
+  const hits = questions.filter((i) => i.feedback?.isCorrect && !i.feedback.hintUsed).length;
+  const needed = Math.ceil(questions.length * 0.7);
+  return (
+    <div className="en-boss">
+      <div className="en-row en-between"><strong>Weekly boss</strong><span className="en-muted">{hits >= needed ? `${hits} hits: enough to win` : `${hits} of ${needed} hits to win`}</span></div>
+      <div className="en-progress" role="progressbar" aria-label="Boss strength" aria-valuemin={0} aria-valuemax={needed} aria-valuenow={Math.max(0, needed - hits)}>
+        <div style={{ width: `${Math.max(0, 1 - hits / needed) * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
 function Summary({ summary }) {
   const navigate = useNavigate();
-  const { stepsDone, stepsTotal, firstTryCorrect, firstTryTotal, skills, newWords, wordsReviewed, mistakes, streakDays, confidence, newMilestones = [], checks = [] } = summary;
+  const { stepsDone, stepsTotal, firstTryCorrect, firstTryTotal, skills, newWords, wordsReviewed, mistakes, streakDays, confidence, newMilestones = [], checks = [], boss } = summary;
   return (
     <div className="en-page en-stack">
       <h1 className="en-title">{stepsDone === stepsTotal ? 'Session complete' : 'Session saved'}</h1>
       <p className="en-muted">
         {stepsDone} of {stepsTotal} steps done{streakDays > 1 ? ` · ${streakDays} days in a row` : ''}
       </p>
+
+      {boss && (
+        <section className="en-card en-milestones">
+          <h2 className="en-h2">{boss.isBeaten ? '★ You beat this week’s boss' : 'The boss is still standing'}</h2>
+          <p>{boss.correct} of {boss.total} right on the first try, without hints. {boss.isBeaten ? 'The sentences were new, so this is knowledge, not memory of an exercise.' : `You need ${boss.needed}. Practise what you missed and come back: the questions will be new.`}</p>
+        </section>
+      )}
 
       {firstTryTotal > 0 && (
         <section className="en-card">
@@ -328,6 +351,7 @@ function Player() {
       <div className="en-progress" role="progressbar" aria-label="Session progress" aria-valuemin={0} aria-valuemax={session.items.length} aria-valuenow={done}>
         <div style={{ width: `${(done / session.items.length) * 100}%` }} />
       </div>
+      {session.mode === 'Boss' && <BossBar items={session.items} />}
       <div className="en-section">
         <strong>{item.section}</strong>
         <span className="en-muted">{item.isRetry ? 'One more go at what you missed.' : section?.reason}</span>

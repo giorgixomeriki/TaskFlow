@@ -4,6 +4,7 @@ import './learn/learn.css';
 const LINKS = [
   ['/english', 'Today', true],
   ['/english/mistakes', 'My mistakes'],
+  ['/english/stories', 'Stories'],
   ['/english/review', 'Word review'],
   ['/english/vocabulary', 'Vocabulary'],
   ['/english/grammar', 'Grammar'],

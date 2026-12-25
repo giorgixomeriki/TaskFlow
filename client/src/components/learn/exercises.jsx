@@ -187,6 +187,35 @@ function Fill({ item, busy, submit }) {
   );
 }
 
+/** A short text with several gaps. The answers travel as one string, "first / second / third". */
+function Cloze({ item, busy, submit }) {
+  const parts = item.text.split('___');
+  const [values, setValues] = useState(() => parts.slice(1).map(() => ''));
+  const ready = values.every((v) => v.trim());
+  const check = (how) => { if (ready && !busy) submit(values.map((v) => v.trim()).join(' / '), how); };
+  return (
+    <form className="en-stack" onSubmit={(e) => { e.preventDefault(); check({ confidence: 'Sure' }); }}>
+      <p className="en-label">Fill in every gap</p>
+      {item.instruction && <p className="en-muted">{item.instruction}</p>}
+      <p className="en-question en-gapped">
+        {parts.map((part, i) => (
+          // eslint-disable-next-line react/no-array-index-key
+          <span key={i}>
+            {part}
+            {i < values.length && (
+              <input
+                className="en-gap is-short" value={values[i]} aria-label={`Gap ${i + 1} of ${values.length}`} autoFocus={i === 0} {...TEXT_INPUT}
+                onChange={(e) => setValues(values.map((v, n) => (n === i ? e.target.value : v)))}
+              />
+            )}
+          </span>
+        ))}
+      </p>
+      <CheckButtons disabled={busy || !ready} onCheck={check} />
+    </form>
+  );
+}
+
 const TYPED_LABELS = { Correct: 'Correct the sentence', Translate: 'Say it in English', Transform: 'Say it another way' };
 
 function Typed({ item, busy, submit }) {
@@ -288,6 +317,111 @@ function Match({ item, busy, submit }) {
   );
 }
 
+/** One phrase at a time goes into a group. A wrong tap shows the right group and is remembered. */
+function Sort({ item, busy, submit }) {
+  const groups = useMemo(() => [...new Set(item.pairs.map((p) => p[1]))].sort(), [item]);
+  const [position, setPosition] = useState(0);
+  const [missed, setMissed] = useState([]);
+  const [message, setMessage] = useState(null);
+  const current = item.pairs[position];
+
+  const choose = (group) => {
+    const [phrase, right] = current;
+    const wrong = group === right ? missed : [...missed, phrase];
+    setMissed(wrong);
+    setMessage({ ok: group === right, text: `${group === right ? '✓' : '✗'} ${phrase}: ${right}` });
+    setPosition(position + 1);
+    if (position + 1 === item.pairs.length) submit(JSON.stringify(wrong));
+  };
+
+  return (
+    <div className="en-stack">
+      <h2 className="en-question">{item.text}</h2>
+      {current ? (
+        <>
+          <p className="en-muted">{position + 1} of {item.pairs.length}</p>
+          <p className="en-sort-card">{current[0]}</p>
+          <div className="en-row en-sort">
+            {groups.map((g) => <button type="button" key={g} className="en-outline" disabled={busy} onClick={() => choose(g)}>{g}</button>)}
+          </div>
+        </>
+      ) : !busy && <button type="button" className="btn-gradient en-main" onClick={() => submit(JSON.stringify(missed))}>Continue</button>}
+      <p className={message?.ok ? 'en-good' : 'en-bad'} aria-live="polite">{message?.text}</p>
+    </div>
+  );
+}
+
+const readPath = (key) => {
+  try { return JSON.parse(localStorage.getItem(key)) ?? []; } catch { return []; }
+};
+
+/** A branching story. The choices so far are kept on this device, so leaving half-way doesn't lose the place. */
+function Story({ item, busy, submit }) {
+  const { story } = item;
+  const key = `english-story:${item.id}`;
+  const [path, setPath] = useState(() => readPath(key));
+  const latest = useRef(null);
+  const sceneOf = (id) => story.scenes.find((s) => s.id === id);
+
+  const steps = [];
+  let scene = sceneOf(story.start);
+  for (const index of path) {
+    const choice = scene.choices[index];
+    steps.push({ scene, choice });
+    scene = sceneOf(choice.next);
+  }
+  const replies = useMemo(() => shuffled((scene.choices ?? []).map((c, index) => ({ ...c, index }))), [scene]);
+  const natural = steps.filter((s) => !s.choice.slip).length;
+
+  const go = (next) => {
+    setPath(next);
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* private browsing: the place just isn't kept */ }
+  };
+  useEffect(() => { if (path.length) latest.current?.scrollIntoView({ block: 'start' }); }, [path]);
+
+  const lines = (list) => list.map((l) => (
+    <div key={l.line} className={`en-bubble${l.speaker === 'You' ? ' is-me' : ''}`}><span className="en-speaker">{l.speaker}</span>{l.line}</div>
+  ));
+
+  return (
+    <div className="en-stack">
+      <p className="en-muted">{story.setting}</p>
+      <div className="en-dialogue">
+        {steps.map((s, i) => (
+          // eslint-disable-next-line react/no-array-index-key
+          <div key={i} className="en-dialogue" ref={i === steps.length - 1 ? latest : null}>
+            {lines(s.scene.lines)}
+            <div className="en-bubble is-me"><span className="en-speaker">You</span>{s.choice.text}</div>
+            <p className={`en-story-note ${s.choice.slip ? 'en-bad' : 'en-muted'}`}>{s.choice.note}</p>
+          </div>
+        ))}
+        {lines(scene.lines)}
+        <div><SpeakButton text={scene.lines.map((l) => ({ text: l.line, speaker: l.speaker }))} label="Hear it" /></div>
+      </div>
+      {scene.ending ? (
+        <div className="en-feedback is-neutral" role="status">
+          <p className="en-feedback-title">The end</p>
+          <p>{scene.ending}</p>
+          <p className="en-muted">{natural} of {steps.length} replies were natural English. This story has {story.scenes.filter((s) => s.ending).length} endings.</p>
+          <div className="en-row">
+            <button type="button" className="btn-gradient en-main" disabled={busy} onClick={() => submit(path.join(','))}>Now from memory</button>
+            <button type="button" className="en-ghost" disabled={busy} onClick={() => go([])}>Try another way</button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <p className="en-label">What do you say?</p>
+          <div className="en-options">
+            {replies.map((r) => (
+              <button type="button" key={r.index} className="en-option" disabled={busy} onClick={() => go([...path, r.index])}><span>{r.text}</span></button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function Spot({ item, busy, submit }) {
   const [picked, setPicked] = useState(null);
   const tokens = item.text.split(' ');
@@ -362,5 +496,5 @@ function Module({ item, busy, submit }) {
 }
 
 export const EXERCISES = {
-  Lesson, WordCard, Choice, Fill, Order, Match, Spot, Dictation, Write, Module, Correct: Typed, Translate: Typed, Transform: Typed,
+  Lesson, WordCard, Choice, Fill, Order, Match, Spot, Dictation, Write, Module, Sort, Cloze, Story, Correct: Typed, Translate: Typed, Transform: Typed,
 };

@@ -16,7 +16,7 @@ const MODES = [
   { mode: 'Interview', minutes: 30, title: 'Interview practice', text: 'Dialogue, vocabulary and speaking for a job interview' },
 ];
 
-const MODE_NAMES = { Mission: 'mission', Quick: 'quick practice', Review: 'review', Weakness: 'weak spots session', Interview: 'interview practice', Challenge: 'challenge', Topic: 'topic practice', Boss: 'boss battle' };
+const MODE_NAMES = { Mission: 'mission', Quick: 'quick practice', Review: 'review', Weakness: 'weak spots session', Interview: 'interview practice', Challenge: 'challenge', Topic: 'topic practice', Boss: 'boss battle', Story: 'story', Words: 'word game' };
 
 const STATUS = {
   NotStarted: ['Not started', ''],
@@ -43,6 +43,31 @@ function TopicRow({ topic: t, disabled, onPractise }) {
       <span className={`en-badge ${tone}`}>{label}</span>
       {onPractise && <button type="button" className="en-outline" disabled={disabled} aria-label={`Practise ${t.title}`} onClick={onPractise}>Practise</button>}
     </div>
+  );
+}
+
+const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+function Week({ week }) {
+  const { days, goalDays, answers, independentPercent, lastWeekPercent, mistakesFixed, lasted } = week;
+  const done = days.filter(Boolean).length;
+  const change = lastWeekPercent === null ? '' : independentPercent > lastWeekPercent ? `, up from ${lastWeekPercent}% last week` : independentPercent < lastWeekPercent ? `, down from ${lastWeekPercent}% last week` : ', the same as last week';
+  const facts = [
+    answers > 0 && `${independentPercent}% of ${answers} answers right on your own${change}.`,
+    mistakesFixed > 0 && `${mistakesFixed} ${mistakesFixed === 1 ? 'mistake' : 'mistakes'} fixed for good.`,
+    lasted.length > 0 && `Still remembered after a break: ${lasted.join(', ')}.`,
+  ].filter(Boolean);
+  return (
+    <section className="en-card" style={{ marginTop: 14 }}>
+      <div className="en-row en-between">
+        <div><strong>This week: {done} of {goalDays} days</strong><p className="en-muted">{done >= goalDays ? 'Weekly goal reached.' : 'Missing a day is fine. Five in a week is the goal.'}</p></div>
+        <div className="en-week" role="img" aria-label={`Practised on ${done} days this week`}>
+          {/* eslint-disable-next-line react/no-array-index-key */}
+          {days.map((d, i) => <span key={i} className={`en-day${d ? ' is-done' : ''}`}>{DAY_LETTERS[i]}</span>)}
+        </div>
+      </div>
+      {facts.map((f) => <p key={f} className="en-muted">{f}</p>)}
+    </section>
   );
 }
 
@@ -103,7 +128,7 @@ function Home() {
   const alternative = chosen === 90 ? 60 : 90;
   const request = (options) => (active ? setReplacing(options) : start(options));
   // The previous server version doesn't know these, so everything that needs them stays hidden until it is updated.
-  const { recommendations } = home;
+  const { recommendations, phrases, stories, boss, week } = home;
   const isAdaptive = Boolean(recommendations);
   const known = (home.levels ?? []).filter((l) => l.low);
   const started = home.topics.filter((t) => t.status !== 'NotStarted');
@@ -164,6 +189,8 @@ function Home() {
         <Link to="/english/progress"><strong>{home.streakDays}</strong> {home.streakDays === 1 ? 'day' : 'days'} in a row</Link>
       </div>
 
+      {week && <Week week={week} />}
+
       {known.length > 0 && (
         <p className="en-muted en-levels">
           Your level so far: {known.map((l) => `${l.area.toLowerCase()} ${l.low === l.high ? l.low : `${l.low}–${l.high}`}`).join(', ')}. <Link to="/english/progress">Details</Link>
@@ -197,12 +224,43 @@ function Home() {
             <span className="en-muted">{home.challengeDoneToday ? 'Done today. You can do another.' : 'Eight mixed questions, about 5 minutes'}</span>
           </button>
         )}
+        {boss && (
+          <button type="button" className="en-mode" disabled={starting || boss.answersToGo > 0} onClick={() => request({ mode: 'Boss', minutes: 15 })}>
+            <strong>Weekly boss{boss.isBeatenThisWeek ? ' ★' : ''}</strong>
+            <span className="en-muted">
+              {boss.isBeatenThisWeek ? 'Beaten this week. A rematch has new questions.' : boss.answersToGo > 0 ? `Opens after ${boss.answersToGo} more answers this week` : 'Your week in one test, with new sentences'}
+            </span>
+          </button>
+        )}
+        {stories && (
+          <>
+            <button type="button" className="en-mode" onClick={() => navigate('/english/stories')}>
+              <strong>Stories</strong><span className="en-muted">Your replies decide how it ends</span>
+            </button>
+            <button type="button" className="en-mode" disabled={starting} onClick={() => request({ mode: 'Words', minutes: 10 })}>
+              <strong>Word game</strong><span className="en-muted">Your own words in four rounds</span>
+            </button>
+          </>
+        )}
         {MODES.map((m) => (
           <button type="button" key={m.mode} className="en-mode" disabled={starting} onClick={() => request({ mode: m.mode, minutes: m.minutes })}>
             <strong>{m.title}</strong><span className="en-muted">{m.text}</span>
           </button>
         ))}
       </div>
+
+      {phrases && (
+        <>
+          <h2 className="en-h2">Phrases and idioms</h2>
+          <section className="en-card">
+            {phrases.filter((t) => t.status !== 'NotStarted').map(topicRow)}
+            <details open={phrases.every((t) => t.status === 'NotStarted')}>
+              <summary>Not started yet ({phrases.filter((t) => t.status === 'NotStarted').length})</summary>
+              {phrases.filter((t) => t.status === 'NotStarted').map(topicRow)}
+            </details>
+          </section>
+        </>
+      )}
 
       <h2 className="en-h2">Grammar topics</h2>
       <section className="en-card">

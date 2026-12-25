@@ -42,6 +42,7 @@ import AICoachPage             from './pages/AICoachPage';
 import EnglishLayout           from './components/EnglishLayout';
 import LearnSessionPage        from './pages/LearnSessionPage';
 import MistakesPage            from './pages/MistakesPage';
+import StoriesPage             from './pages/StoriesPage';
 
 export default function App() {
   const { isLoading } = useAuth();
@@ -94,6 +95,7 @@ export default function App() {
           <Route path="/english/progress"   element={<EnglishProgressPage />} />
           <Route path="/english/learn/:id"  element={<LearnSessionPage />} />
           <Route path="/english/mistakes"   element={<MistakesPage />} />
+          <Route path="/english/stories"    element={<StoriesPage />} />
         </Route>
         <Route path="/ai-coach"           element={<AICoachPage />} />
 
