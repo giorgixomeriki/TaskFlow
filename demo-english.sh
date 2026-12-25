@@ -10,6 +10,8 @@
 #
 # DEMO_NAME=e2e ./demo-english.sh uses separate databases (taskflow_e2e, …).
 #
+# DEMO_PORTS=10 moves all three ports up by 10, so two demos can run at once.
+#
 # Needs a local Postgres on port 5432. Stop with Ctrl+C.
 
 set -euo pipefail
@@ -17,7 +19,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PEC="$ROOT/personal-english-coach"
 LOGS="$ROOT/.dev-logs"
-UI=5183 TASKFLOW=5101 ENGLISH=5180
+OFFSET="${DEMO_PORTS:-0}"
+UI=$((5183 + OFFSET)) TASKFLOW=$((5101 + OFFSET)) ENGLISH=$((5180 + OFFSET))
 EMAIL="demo@example.com" PASSWORD="Demo-Learner-1"
 DB_USER="${PGUSER:-$(whoami)}"
 NAME="${DEMO_NAME:-demo}"
