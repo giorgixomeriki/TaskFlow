@@ -4,6 +4,7 @@ import EnglishConnectGate from '../components/EnglishConnectGate';
 import LoadingSpinner from '../components/LoadingSpinner';
 import LoadError from '../components/LoadError';
 import { getEnglishProgress } from '../services/englishVocabularyService';
+import { getInsights } from '../services/englishLearnService';
 
 function Stat({ label, value, color }) {
   return (
@@ -19,6 +20,67 @@ function Group({ title, children }) {
     <div style={{ marginBottom: 28 }}>
       <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text)', marginBottom: 10 }}>{title}</h3>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 12 }}>{children}</div>
+    </div>
+  );
+}
+
+const TARGET = [75, 85]; // percent right on your own; below is discouraging, above teaches little
+
+function Insights() {
+  const [insights, setInsights] = useState(null);
+  useEffect(() => { getInsights().then(setInsights).catch(() => {}); }, []);
+  if (!insights) return null;
+
+  const { levels, independentCorrect, independentTotal, confidence: c, generalAnswers, professionalAnswers, milestones } = insights;
+  const share = independentTotal ? Math.round((independentCorrect / independentTotal) * 100) : null;
+  const rated = c.sureRight + c.unsureRight + c.sureWrong + c.unsureWrong;
+  const answers = generalAnswers + professionalAnswers;
+
+  return (
+    <div className="en-stack" style={{ marginBottom: 28 }}>
+      <section className="en-card">
+        <h2 className="en-h2">Your level so far</h2>
+        {levels.map((l) => (
+          <div key={l.area} className="en-row en-between en-line">
+            <span>{l.area}</span>
+            <span>
+              {l.low ? <strong>{l.low === l.high ? l.low : `${l.low}–${l.high}`}</strong> : <span className="en-muted">not checked yet</span>}
+              {l.low && !l.isSettled && <span className="en-muted"> · still narrowing down</span>}
+            </span>
+          </div>
+        ))}
+        <p className="en-muted">An estimate from a few questions in your sessions, not an official CEFR result. Speaking and writing aren’t measured.</p>
+      </section>
+
+      {independentTotal > 0 && (
+        <section className="en-card">
+          <h2 className="en-h2">Right on your own: {share}%</h2>
+          <p className="en-muted">
+            From your last {independentTotal} answers, without hints or guesses. The app aims for {TARGET[0]}–{TARGET[1]}%:
+            {share > TARGET[1] ? ' you’re above it, so exercises get harder.' : share < TARGET[0] ? ' you’re below it, so exercises get easier for a while.' : ' that’s where you are now.'}
+          </p>
+          {rated > 0 && (
+            <div className="en-quadrants">
+              <p><strong>{c.sureRight}</strong> sure and right: you know it</p>
+              <p><strong>{c.unsureRight}</strong> unsure but right: a guess</p>
+              <p><strong>{c.sureWrong}</strong> sure but wrong: fix these first</p>
+              <p><strong>{c.unsureWrong}</strong> unsure and wrong: still learning</p>
+            </div>
+          )}
+          <p className="en-muted">
+            {Math.round((generalAnswers / answers) * 100)}% general and {Math.round((professionalAnswers / answers) * 100)}% professional English (the plan is about 70 and 30).
+          </p>
+        </section>
+      )}
+
+      <section className="en-card en-milestones">
+        <h2 className="en-h2">Milestones</h2>
+        {milestones.map((m) => (
+          <p key={m.id} className={m.isReached ? '' : 'en-muted'}>
+            {m.isReached ? <strong>★ {m.title}</strong> : `☆ ${m.title}: ${m.current} of ${m.target}`}<br /><span className="en-muted">{m.detail}</span>
+          </p>
+        ))}
+      </section>
     </div>
   );
 }
@@ -41,6 +103,7 @@ function ProgressBody() {
 
   return (
     <div style={{ maxWidth: 900, margin: '0 auto' }}>
+      <Insights />
       <Group title="Streak">
         <Stat label="Consecutive days" value={streakDays} color="var(--warning)" />
       </Group>

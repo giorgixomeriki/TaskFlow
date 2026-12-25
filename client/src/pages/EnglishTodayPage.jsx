@@ -4,6 +4,7 @@ import EnglishConnectGate from '../components/EnglishConnectGate';
 import ErrorBox from '../components/ErrorBox';
 import LoadError from '../components/LoadError';
 import LoadingSpinner from '../components/LoadingSpinner';
+import { ReplaceSession } from '../components/learn/StartPractice';
 import { getLearnHome, messageFrom, startLearnSession } from '../services/englishLearnService';
 
 const LENGTHS = [15, 30, 60, 90, 120];
@@ -15,7 +16,7 @@ const MODES = [
   { mode: 'Interview', minutes: 30, title: 'Interview practice', text: 'Dialogue, vocabulary and speaking for a job interview' },
 ];
 
-const MODE_NAMES = { Mission: 'mission', Quick: 'quick practice', Review: 'review', Weakness: 'weak spots session', Interview: 'interview practice' };
+const MODE_NAMES = { Mission: 'mission', Quick: 'quick practice', Review: 'review', Weakness: 'weak spots session', Interview: 'interview practice', Challenge: 'challenge', Topic: 'topic practice', Boss: 'boss battle' };
 
 const STATUS = {
   NotStarted: ['Not started', ''],
@@ -23,6 +24,27 @@ const STATUS = {
   Practising: ['Practising', 'is-mid'],
   Strong: ['Strong', 'is-strong'],
 };
+
+const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+function TopicRow({ topic: t, disabled, onPractise }) {
+  const [label, tone] = STATUS[t.status];
+  const facts = [
+    t.recentTotal > 0 && `${t.recentCorrect} of last ${t.recentTotal} right`,
+    t.checksHeld > 0 && `lasted through ${t.checksHeld} ${t.checksHeld === 1 ? 'check' : 'checks'}`,
+    t.hasSlipped ? 'slipped at the last check' : t.nextCheckOn && `next check from ${dayText(t.nextCheckOn)}`,
+  ].filter(Boolean);
+  return (
+    <div className="en-topic en-line">
+      <div>
+        <span>{t.title} <span className="en-muted">{t.level}</span></span>
+        {facts.length > 0 && <p className="en-muted">{facts.join(' · ')}</p>}
+      </div>
+      <span className={`en-badge ${tone}`}>{label}</span>
+      {onPractise && <button type="button" className="en-outline" disabled={disabled} aria-label={`Practise ${t.title}`} onClick={onPractise}>Practise</button>}
+    </div>
+  );
+}
 
 function Home() {
   const navigate = useNavigate();
@@ -62,7 +84,17 @@ function Home() {
 
   const { activeSession: active } = home;
   const chosen = minutes ?? home.suggestedMinutes;
+  const alternative = chosen === 90 ? 60 : 90;
   const request = (options) => (active ? setReplacing(options) : start(options));
+  // The previous server version doesn't know these, so everything that needs them stays hidden until it is updated.
+  const { recommendations } = home;
+  const isAdaptive = Boolean(recommendations);
+  const known = (home.levels ?? []).filter((l) => l.low);
+  const started = home.topics.filter((t) => t.status !== 'NotStarted');
+  const untouched = home.topics.filter((t) => t.status === 'NotStarted');
+  const topicRow = (t) => (
+    <TopicRow key={t.slug} topic={t} disabled={starting} onPractise={isAdaptive ? () => request({ mode: 'Topic', minutes: 20, topicSlug: t.slug }) : null} />
+  );
   const lengths = [...new Set([...LENGTHS, home.suggestedMinutes])].sort((a, b) => a - b);
 
   return (
@@ -75,9 +107,14 @@ function Home() {
             <button type="button" className="btn-gradient en-start" onClick={() => navigate(`/english/learn/${active.id}`)}>Continue learning</button>
           </>
         ) : (
-          <button type="button" className="btn-gradient en-start" disabled={starting} onClick={() => start({ mode: 'Mission', minutes: chosen })}>
-            {starting ? 'Preparing…' : 'Start Learning'}
-          </button>
+          <div className="en-starts">
+            <button type="button" className="btn-gradient en-start" disabled={starting} onClick={() => start({ mode: 'Mission', minutes: chosen })}>
+              {starting ? 'Preparing…' : `Start Learning · ${chosen} min`}
+            </button>
+            <button type="button" className="en-outline en-start" disabled={starting} onClick={() => start({ mode: 'Mission', minutes: alternative })}>
+              {alternative} min
+            </button>
+          </div>
         )}
 
         <div className="en-row" role="group" aria-label="Session length">
@@ -87,15 +124,7 @@ function Home() {
         </div>
 
         {startError && <ErrorBox message={startError} />}
-        {replacing && (
-          <div className="en-confirm" role="alertdialog" aria-label="End the unfinished session?">
-            <p>This ends your unfinished session. Everything you’ve answered stays saved.</p>
-            <div className="en-row">
-              <button type="button" className="btn-gradient" disabled={starting} onClick={() => start({ ...replacing, replace: true })}>End it and start new</button>
-              <button type="button" className="en-ghost" onClick={() => setReplacing(null)}>Keep it</button>
-            </div>
-          </div>
-        )}
+        {replacing && <ReplaceSession busy={starting} onReplace={() => start({ ...replacing, replace: true })} onKeep={() => setReplacing(null)} />}
 
         <h2 className="en-h2">{active ? 'Next mission' : 'What you’ll do'}</h2>
         <ol className="en-plan">
@@ -116,8 +145,39 @@ function Home() {
         <Link to="/english/progress"><strong>{home.streakDays}</strong> {home.streakDays === 1 ? 'day' : 'days'} in a row</Link>
       </div>
 
+      {known.length > 0 && (
+        <p className="en-muted en-levels">
+          Your level so far: {known.map((l) => `${l.area.toLowerCase()} ${l.low === l.high ? l.low : `${l.low}–${l.high}`}`).join(', ')}. <Link to="/english/progress">Details</Link>
+        </p>
+      )}
+
+      {recommendations?.length > 0 && (
+        <>
+          <h2 className="en-h2">Recommended for you</h2>
+          <div className="en-recommendations">
+            {recommendations.map((r) => (
+              <section key={r.title} className="en-card">
+                <div><strong>{r.title}</strong><p className="en-muted">{r.reason}</p></div>
+                <button
+                  type="button" className="en-outline" disabled={starting} aria-label={`${r.path ? 'Open' : 'Start'}: ${r.title}`}
+                  onClick={() => (r.path ? navigate(r.path) : request({ mode: r.mode, minutes: r.minutes, topicSlug: r.topicSlug ?? undefined }))}
+                >
+                  {r.path ? 'Open' : `Start · ${r.minutes} min`}
+                </button>
+              </section>
+            ))}
+          </div>
+        </>
+      )}
+
       <h2 className="en-h2">Other ways to practise</h2>
       <div className="en-modes">
+        {isAdaptive && (
+          <button type="button" className="en-mode" disabled={starting} onClick={() => request({ mode: 'Challenge', minutes: 5 })}>
+            <strong>Daily challenge{home.challengeDoneToday ? ' ✓' : ''}</strong>
+            <span className="en-muted">{home.challengeDoneToday ? 'Done today. You can do another.' : 'Eight mixed questions, about 5 minutes'}</span>
+          </button>
+        )}
         {MODES.map((m) => (
           <button type="button" key={m.mode} className="en-mode" disabled={starting} onClick={() => request({ mode: m.mode, minutes: m.minutes })}>
             <strong>{m.title}</strong><span className="en-muted">{m.text}</span>
@@ -127,19 +187,14 @@ function Home() {
 
       <h2 className="en-h2">Grammar topics</h2>
       <section className="en-card">
-        {home.topics.map((t) => {
-          const [label, tone] = STATUS[t.status];
-          return (
-            <div key={t.slug} className="en-row en-between en-line">
-              <span>{t.title} <span className="en-muted">{t.level}</span></span>
-              <span className="en-row">
-                {t.recentTotal > 0 && <span className="en-muted">{t.recentCorrect} of last {t.recentTotal} right</span>}
-                <span className={`en-badge ${tone}`}>{label}</span>
-              </span>
-            </div>
-          );
-        })}
-        <p className="en-muted">“Strong” needs typed answers on more than one day. It says how a topic is going, not what your level is.</p>
+        {started.map(topicRow)}
+        {untouched.length > 0 && (
+          <details open={started.length === 0}>
+            <summary>{started.length === 0 ? 'All topics' : 'Not started yet'} ({untouched.length})</summary>
+            {untouched.map(topicRow)}
+          </details>
+        )}
+        <p className="en-muted">“Strong” needs typed answers, without hints or guesses, on more than one day. It says how a topic is going, not what your level is.</p>
       </section>
 
       <p className="en-muted">Prefer the earlier step-by-step plan? <Link to="/english/session">Open the daily session</Link></p>

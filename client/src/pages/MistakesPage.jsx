@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import EnglishConnectGate from '../components/EnglishConnectGate';
-import ErrorBox from '../components/ErrorBox';
 import LoadError from '../components/LoadError';
 import LoadingSpinner from '../components/LoadingSpinner';
-import { getMistakes, messageFrom, startLearnSession } from '../services/englishLearnService';
+import StartPractice from '../components/learn/StartPractice';
+import { getMistakes, messageFrom } from '../services/englishLearnService';
 
 const FILTERS = [
   ['open', 'To fix', (m) => !m.isMastered],
@@ -19,12 +19,9 @@ function whenText(mistake) {
 }
 
 function Notebook() {
-  const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [filter, setFilter] = useState('open');
   const [loadError, setLoadError] = useState('');
-  const [startError, setStartError] = useState('');
-  const [starting, setStarting] = useState(false);
 
   const load = useCallback(async () => {
     setLoadError('');
@@ -36,18 +33,6 @@ function Notebook() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
-
-  const practise = async () => {
-    setStarting(true);
-    setStartError('');
-    try {
-      const session = await startLearnSession({ mode: 'Weakness', minutes: 20 });
-      navigate(`/english/learn/${session.id}`);
-    } catch (err) {
-      setStartError(messageFrom(err, 'The session could not be started. Please try again.'));
-      setStarting(false);
-    }
-  };
 
   if (loadError) return <LoadError message={loadError} onRetry={load} />;
   if (!data) return <LoadingSpinner />;
@@ -77,8 +62,7 @@ function Notebook() {
           ))}
         </section>
       )}
-      <button type="button" className="btn-gradient" disabled={starting} onClick={practise}>{starting ? 'Preparing…' : 'Practise my weak spots'}</button>
-      {startError && <ErrorBox message={startError} />}
+      <StartPractice options={{ mode: 'Weakness', minutes: 20 }} label="Practise my weak spots" />
 
       <div className="en-row" role="group" aria-label="Filter mistakes">
         {FILTERS.map(([key, label, test]) => (
@@ -90,7 +74,7 @@ function Notebook() {
       {shown.length === 0 && <p className="en-muted">Nothing in this list.</p>}
       {shown.map((m) => (
         <article key={m.id} className="en-card en-mistake">
-          <p className="en-label">{m.topicTitle}{m.occurrences > 1 ? ` · missed ${m.occurrences} times` : ''}</p>
+          <p className="en-label">{m.topicTitle}{m.occurrences > 1 ? ` · missed ${m.occurrences} times` : ''}{m.wasConfident && !m.isMastered ? ' · you were sure' : ''}</p>
           <p>{m.prompt}</p>
           {m.yourAnswer && <p className="en-bad">✗ {m.yourAnswer}</p>}
           <p className="en-good">✓ {m.correctAnswer}</p>

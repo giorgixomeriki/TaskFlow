@@ -6,9 +6,9 @@ import SpeakingPromptView from '../SpeakingPromptView';
 import WritingPromptView from '../WritingPromptView';
 
 /*
- * Every exercise gets { item, busy, submit }. `submit(answer)` sends the
- * learner's answer to the server, which does the grading; nothing here knows
- * the right answer. An exercise is only mounted while its step is unanswered.
+ * Every exercise gets { item, busy, submit }. `submit(answer, { confidence })`
+ * sends the learner's answer to the server, which does the grading; nothing
+ * here knows the right answer. An exercise is only mounted while its step is unanswered.
  */
 
 const TEXT_INPUT = { autoComplete: 'off', autoCapitalize: 'off', autoCorrect: 'off', spellCheck: false };
@@ -32,6 +32,16 @@ export function SpeakButton({ text, label = 'Listen' }) {
   );
 }
 
+/** Both buttons check the answer. Which one is pressed tells knowledge from guessing; Enter means "sure". */
+function CheckButtons({ disabled, onCheck }) {
+  return (
+    <div className="en-row en-check">
+      <button type="button" className="btn-gradient en-main" disabled={disabled} onClick={() => onCheck({ confidence: 'Sure' })}>Check: I’m sure</button>
+      <button type="button" className="en-outline" disabled={disabled} onClick={() => onCheck({ confidence: 'Unsure' })}>Check: not sure</button>
+    </div>
+  );
+}
+
 function Lesson({ item, busy, submit }) {
   const { lesson } = item;
   return (
@@ -39,6 +49,12 @@ function Lesson({ item, busy, submit }) {
       <h2 className="en-question">{lesson.title}</h2>
       <ul className="en-points">{lesson.points.map((p) => <li key={p}>{p}</li>)}</ul>
       <div className="en-examples">{lesson.examples.map((e) => <p key={e}>{e}</p>)}</div>
+      {lesson.exceptions?.length > 0 && (
+        <div>
+          <p className="en-label">Exceptions</p>
+          <ul className="en-points">{lesson.exceptions.map((x) => <li key={x}>{x}</li>)}</ul>
+        </div>
+      )}
       <div className="en-watch">
         <p className="en-label">Watch out</p>
         <p><span className="en-bad">✗ {lesson.watchOut.wrong}</span></p>
@@ -78,17 +94,26 @@ function WordCard({ item, busy, submit }) {
 }
 
 function Choice({ item, busy, submit }) {
+  const [picked, setPicked] = useState(null);
   useEffect(() => {
     const onKey = (e) => {
+      if (busy || e.metaKey || e.ctrlKey || e.altKey) return;
       const option = item.options[Number(e.key) - 1];
-      if (option && !busy && !e.metaKey && !e.ctrlKey && !e.altKey) submit(option);
+      if (option) {
+        setPicked(option);
+      } else if (e.key === 'Enter' && picked && (e.target === document.body || e.target.closest?.('.en-options'))) {
+        e.preventDefault(); // otherwise Enter would press the focused option again
+        submit(picked, { confidence: 'Sure' });
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [item, busy, submit]);
+  }, [item, busy, submit, picked]);
 
   return (
     <div className="en-stack">
+      {item.passage && <p className="en-passage" lang="en">{item.passage}</p>}
+      {item.speak && <Player text={item.speak} />}
       {item.dialogue ? (
         <Dialogue item={item} />
       ) : (
@@ -97,11 +122,13 @@ function Choice({ item, busy, submit }) {
       {item.dialogue && <p className="en-label">What do you say?</p>}
       <div className="en-options">
         {item.options.map((option, i) => (
-          <button type="button" key={option} className="en-option" disabled={busy} onClick={() => submit(option)}>
+          <button type="button" key={option} className={`en-option${picked === option ? ' is-picked' : ''}`} aria-pressed={picked === option} disabled={busy} onClick={() => setPicked(option)}>
             <kbd aria-hidden="true">{i + 1}</kbd><span>{option}</span>
           </button>
         ))}
       </div>
+      <CheckButtons disabled={busy || !picked} onCheck={(how) => submit(picked, how)} />
+      {item.speak && <button type="button" className="en-ghost" disabled={busy} onClick={() => submit(null, { skip: true })}>I can’t listen now</button>}
     </div>
   );
 }
@@ -122,12 +149,26 @@ export function Dialogue({ item }) {
   );
 }
 
+/** A listening question: play it as often as needed. */
+function Player({ text }) {
+  const { supported, speaking, speak } = useSpeech();
+  if (!supported) return <p className="en-muted">This browser can’t read text aloud, so you can skip this one.</p>;
+  return (
+    <div className="en-row">
+      <button type="button" className="btn-gradient" onClick={() => speak(text)}>{speaking ? 'Playing…' : '▶ Play'}</button>
+      <button type="button" className="en-ghost" onClick={() => speak(text, { rate: 0.65 })}>Slower</button>
+    </div>
+  );
+}
+
 function Fill({ item, busy, submit }) {
   const [value, setValue] = useState('');
   const parts = item.text.split('___');
+  const check = (how) => { if (value.trim() && !busy) submit(value.trim(), how); };
   return (
-    <form className="en-stack" onSubmit={(e) => { e.preventDefault(); if (value.trim()) submit(value.trim()); }}>
-      <p className="en-label">Complete the sentence</p>
+    <form className="en-stack" onSubmit={(e) => { e.preventDefault(); check({ confidence: 'Sure' }); }}>
+      {item.dialogue && <Dialogue item={item} />}
+      <p className="en-label">{item.dialogue ? 'Complete your reply' : 'Complete the sentence'}</p>
       <p className="en-question en-gapped">
         {parts.map((part, i) => (
           // eslint-disable-next-line react/no-array-index-key
@@ -141,29 +182,31 @@ function Fill({ item, busy, submit }) {
         ))}
       </p>
       {item.hint && <p className="en-muted">{item.hint}</p>}
-      <button type="submit" className="btn-gradient en-main" disabled={busy || !value.trim()}>Check</button>
+      <CheckButtons disabled={busy || !value.trim()} onCheck={check} />
     </form>
   );
 }
 
-const TYPED_LABELS = { Correct: 'Correct the sentence', Translate: 'Say it in English' };
+const TYPED_LABELS = { Correct: 'Correct the sentence', Translate: 'Say it in English', Transform: 'Say it another way' };
 
 function Typed({ item, busy, submit }) {
   // A correction starts from the wrong sentence: fixing it is the task, retyping it isn't.
   const [value, setValue] = useState(item.type === 'Correct' ? item.text : '');
   const unchanged = item.type === 'Correct' && value.trim() === item.text;
   const ready = value.trim() && !unchanged;
+  const check = (how) => { if (ready && !busy) submit(value.trim(), how); };
   return (
-    <form className="en-stack" onSubmit={(e) => { e.preventDefault(); if (ready) submit(value.trim()); }}>
+    <form className="en-stack" onSubmit={(e) => { e.preventDefault(); check({ confidence: 'Sure' }); }}>
       <p className="en-label">{TYPED_LABELS[item.type]}</p>
       <p className="en-question" lang={item.type === 'Translate' ? 'ka' : 'en'}>{item.text}</p>
+      {item.instruction && <p>{item.instruction}</p>}
       {item.hint && <p className="en-muted">{item.hint}</p>}
       <textarea
         className="input-base en-input" rows={2} value={value} onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (ready && !busy) submit(value.trim()); } }}
+        onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); check({ confidence: 'Sure' }); } }}
         aria-label="Your answer" autoFocus {...TEXT_INPUT}
       />
-      <button type="submit" className="btn-gradient en-main" disabled={busy || !ready}>Check</button>
+      <CheckButtons disabled={busy || !ready} onCheck={check} />
     </form>
   );
 }
@@ -172,8 +215,9 @@ function Order({ item, busy, submit }) {
   const [placed, setPlaced] = useState([]);
   return (
     <div className="en-stack">
-      <p className="en-label">Build the sentence</p>
-      <h2 className="en-question">{item.text}</h2>
+      {item.dialogue && <Dialogue item={item} />}
+      <p className="en-label">{item.dialogue ? 'Build your reply' : 'Build the sentence'}</p>
+      {item.text && <h2 className="en-question">{item.text}</h2>}
       <div className="en-tray" aria-label="Your sentence" aria-live="polite">
         {placed.length === 0 && <span className="en-muted">Tap the words in order</span>}
         {placed.map((index) => (
@@ -190,9 +234,7 @@ function Order({ item, busy, submit }) {
           </button>
         ))}
       </div>
-      <button type="button" className="btn-gradient en-main" disabled={busy || !placed.length} onClick={() => submit(placed.map((i) => item.tokens[i]).join(' '))}>
-        Check
-      </button>
+      <CheckButtons disabled={busy || !placed.length} onCheck={(how) => submit(placed.map((i) => item.tokens[i]).join(' '), how)} />
     </div>
   );
 }
@@ -247,16 +289,19 @@ function Match({ item, busy, submit }) {
 }
 
 function Spot({ item, busy, submit }) {
+  const [picked, setPicked] = useState(null);
+  const tokens = item.text.split(' ');
   return (
     <div className="en-stack">
       <p className="en-label">Find the mistake</p>
       <p className="en-muted">One word is wrong. Tap it.</p>
       <p className="en-spot">
-        {item.text.split(' ').map((token, i) => (
+        {tokens.map((token, i) => (
           // eslint-disable-next-line react/no-array-index-key
-          <button type="button" key={i} disabled={busy} onClick={() => submit(token.replace(/^[^\w']+|[^\w']+$/g, ''))}>{token}</button>
+          <button type="button" key={i} className={picked === i ? 'is-picked' : undefined} aria-pressed={picked === i} disabled={busy} onClick={() => setPicked(i)}>{token}</button>
         ))}
       </p>
+      <CheckButtons disabled={busy || picked === null} onCheck={(how) => submit(tokens[picked].replace(/^[^\w']+|[^\w']+$/g, ''), how)} />
     </div>
   );
 }
@@ -266,8 +311,9 @@ function Dictation({ item, busy, submit }) {
   const [value, setValue] = useState('');
   const inputRef = useRef(null);
   const play = (rate) => { speak(item.speak, { rate }); inputRef.current?.focus(); };
+  const check = (how) => { if (value.trim() && !busy) submit(value.trim(), how); };
   return (
-    <form className="en-stack" onSubmit={(e) => { e.preventDefault(); if (value.trim()) submit(value.trim()); }}>
+    <form className="en-stack" onSubmit={(e) => { e.preventDefault(); check({ confidence: 'Sure' }); }}>
       <p className="en-label">Listen and write</p>
       {supported ? (
         <>
@@ -275,8 +321,11 @@ function Dictation({ item, busy, submit }) {
             <button type="button" className="btn-gradient" onClick={() => play(0.95)}>{speaking ? 'Playing…' : '▶ Play'}</button>
             <button type="button" className="en-ghost" onClick={() => play(0.65)}>Slower</button>
           </div>
-          <textarea ref={inputRef} className="input-base en-input" rows={2} value={value} onChange={(e) => setValue(e.target.value)} aria-label="What you heard" {...TEXT_INPUT} />
-          <button type="submit" className="btn-gradient en-main" disabled={busy || !value.trim()}>Check</button>
+          <textarea ref={inputRef} className="input-base en-input" rows={2} value={value} onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); check({ confidence: 'Sure' }); } }}
+            aria-label="What you heard" {...TEXT_INPUT}
+          />
+          <CheckButtons disabled={busy || !value.trim()} onCheck={check} />
         </>
       ) : (
         <p className="en-muted">This browser can’t read text aloud, so you can skip this one.</p>
@@ -313,5 +362,5 @@ function Module({ item, busy, submit }) {
 }
 
 export const EXERCISES = {
-  Lesson, WordCard, Choice, Fill, Order, Match, Spot, Dictation, Write, Module, Correct: Typed, Translate: Typed,
+  Lesson, WordCard, Choice, Fill, Order, Match, Spot, Dictation, Write, Module, Correct: Typed, Translate: Typed, Transform: Typed,
 };

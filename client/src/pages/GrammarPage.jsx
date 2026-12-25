@@ -4,6 +4,8 @@ import EnglishConnectGate from '../components/EnglishConnectGate';
 import LoadingSpinner from '../components/LoadingSpinner';
 import LoadError from '../components/LoadError';
 import GrammarLessonView from '../components/GrammarLessonView';
+import StartPractice from '../components/learn/StartPractice';
+import { getLearnHome } from '../services/englishLearnService';
 import { getGrammarTopics, getGrammarLessons } from '../services/englishGrammarService';
 
 function TopicsBody() {
@@ -65,6 +67,23 @@ function TopicsBody() {
   );
 }
 
+/** The adaptive exercises that belong to a lesson. Shows nothing if they can't be loaded: the lesson works without them. */
+function LessonPractice({ slug }) {
+  const [home, setHome] = useState(null);
+  useEffect(() => { getLearnHome().then(setHome).catch(() => {}); }, []);
+  const topic = home?.topics.find((t) => t.lessons?.includes(slug));
+  if (!topic) return null;
+  return (
+    <section className="en-card" style={{ maxWidth: 640, margin: '16px auto 0' }}>
+      <h2 className="en-h2">Now use it</h2>
+      <p className="en-muted" style={{ marginBottom: 12 }}>
+        “{topic.title}”: build, translate, correct and say sentences for about 20 minutes. It gets harder or easier as you go.
+      </p>
+      <StartPractice options={{ mode: 'Topic', minutes: 20, topicSlug: topic.slug }} label="Practise this topic" hasActive={Boolean(home.activeSession)} />
+    </section>
+  );
+}
+
 export default function GrammarPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
@@ -90,7 +109,7 @@ export default function GrammarPage() {
         )}
       </header>
       <EnglishConnectGate>
-        {slug ? <GrammarLessonView key={slug} slug={slug} /> : <TopicsBody />}
+        {slug ? <><GrammarLessonView key={slug} slug={slug} /><LessonPractice slug={slug} /></> : <TopicsBody />}
       </EnglishConnectGate>
     </div>
   );
