@@ -86,7 +86,7 @@ fi
 psql -h localhost -U "$DB_USER" -d postgres -Atc "select datname from pg_database" | grep -qx "$TASKFLOW_DB" || createdb -h localhost -U "$DB_USER" "$TASKFLOW_DB"
 (cd "$ROOT/server" && npx prisma migrate deploy > "$LOGS/demo-prisma.log" 2>&1)
 
-run_api > "$LOGS/demo-english.log" 2>&1 & pids+=($!)
+(cd "$API" && exec dotnet bin/Debug/net10.0/PersonalEnglishCoach.Api.dll) > "$LOGS/demo-english.log" 2>&1 & pids+=($!)
 (cd "$ROOT/server" && PORT=$TASKFLOW exec node src/server.js) > "$LOGS/demo-taskflow.log" 2>&1 & pids+=($!)
 (cd "$ROOT/client" && exec node node_modules/vite/bin/vite.js --port $UI --strictPort) > "$LOGS/demo-ui.log" 2>&1 & pids+=($!)
 wait_for "http://localhost:$ENGLISH/health/live"
