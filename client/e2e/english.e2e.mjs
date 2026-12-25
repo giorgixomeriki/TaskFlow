@@ -225,6 +225,18 @@ try {
   check(!(await text()).includes('Recommended for you'), 'no recommendations without evidence');
   await layout('home');
   await shot('home-new');
+  const profileBefore = sql("select to_jsonb(p) - 'daily_goal_minutes' - 'updated_at' from user_profiles p");
+  await evaluate("[...document.querySelectorAll('.en-chip')].find((b) => b.innerText === '30 min').click()");
+  await click('Make 30 min my daily length');
+  await waitFor("!document.querySelector('.en-goal')");
+  await shot('goal');
+  await home();
+  check((await text()).includes('Start Learning · 30 min'), 'another daily length can be chosen and is remembered');
+  check(sql("select to_jsonb(p) - 'daily_goal_minutes' - 'updated_at' from user_profiles p") === profileBefore, 'nothing else in the profile changes');
+  await evaluate("[...document.querySelectorAll('.en-chip')].find((b) => b.innerText === '60 min').click()");
+  await click('Make 60 min my daily length');
+  await waitFor("!document.querySelector('.en-goal')");
+  await home();
 
   console.log('First mission, 60 minutes, on a phone');
   await click('Start Learning');

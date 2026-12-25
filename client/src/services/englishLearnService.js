@@ -43,6 +43,12 @@ export const completeLearnSession = async (id) => {
   return data;
 };
 
+// The profile is saved as a whole, so everything else in it is sent back unchanged.
+export const setDailyMinutes = async (dailyGoalMinutes) => {
+  const { data: profile } = await englishApi.get('/profile');
+  await englishApi.put('/profile', { ...profile, dailyGoalMinutes });
+};
+
 export const getMistakes = async () => {
   const { data } = await englishApi.get('/learn/mistakes');
   return data;

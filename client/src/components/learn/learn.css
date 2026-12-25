@@ -40,6 +40,7 @@
 .en-page .en-start { width: 100%; min-height: 56px; font-size: 1.1rem; }
 .en-starts { display: flex; gap: 10px; }
 .en-starts .en-outline { flex: 0 0 auto; width: auto; padding: 8px 20px; }
+.en-goal { align-self: flex-start; text-decoration: underline; }
 .en-levels { margin-top: 14px; }
 .en-recommendations { display: grid; gap: 10px; }
 .en-recommendations .en-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; }

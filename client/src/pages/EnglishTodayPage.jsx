@@ -5,7 +5,7 @@ import ErrorBox from '../components/ErrorBox';
 import LoadError from '../components/LoadError';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { ReplaceSession } from '../components/learn/StartPractice';
-import { getLearnHome, messageFrom, startLearnSession } from '../services/englishLearnService';
+import { getLearnHome, messageFrom, setDailyMinutes, startLearnSession } from '../services/englishLearnService';
 
 const LENGTHS = [15, 30, 60, 90, 120];
 
@@ -50,6 +50,8 @@ function Home() {
   const navigate = useNavigate();
   const [home, setHome] = useState(null);
   const [minutes, setMinutes] = useState(null); // null = the learner's daily goal
+  const [goal, setGoal] = useState(null); // the saved daily length
+  const [savingGoal, setSavingGoal] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [startError, setStartError] = useState('');
   const [starting, setStarting] = useState(false);
@@ -58,13 +60,27 @@ function Home() {
   const load = useCallback(async () => {
     setLoadError('');
     try {
-      setHome(await getLearnHome(minutes));
+      const data = await getLearnHome(minutes);
+      setHome(data);
+      if (minutes === null) setGoal(data.suggestedMinutes);
     } catch (err) {
       setLoadError(messageFrom(err, 'Your plan could not be loaded. The server may still be waking up.'));
     }
   }, [minutes]);
 
   useEffect(() => { load(); }, [load]);
+
+  const saveGoal = async () => {
+    setSavingGoal(true);
+    setStartError('');
+    try {
+      await setDailyMinutes(minutes);
+      setGoal(minutes);
+    } catch (err) {
+      setStartError(messageFrom(err, 'Your daily length wasn’t saved. Please try again.'));
+    }
+    setSavingGoal(false);
+  };
 
   const start = async (options) => {
     setStarting(true);
@@ -122,6 +138,9 @@ function Home() {
             <button type="button" key={m} className={`en-chip${m === chosen ? ' is-active' : ''}`} aria-pressed={m === chosen} onClick={() => setMinutes(m)}>{m} min</button>
           ))}
         </div>
+        {goal !== null && chosen !== goal && (
+          <button type="button" className="en-ghost en-goal" disabled={savingGoal} onClick={saveGoal}>Make {chosen} min my daily length (now {goal})</button>
+        )}
 
         {startError && <ErrorBox message={startError} />}
         {replacing && <ReplaceSession busy={starting} onReplace={() => start({ ...replacing, replace: true })} onKeep={() => setReplacing(null)} />}
