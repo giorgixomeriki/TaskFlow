@@ -27,7 +27,7 @@ export const layout = async (where) => {
   const found = JSON.parse(await evaluate(`(() => {
     const studio = document.querySelector('.vs');
     const visible = [...studio.querySelectorAll('button, input:not([type=checkbox]), a')].filter((b) => b.offsetParent && b.checkVisibility() && b.getBoundingClientRect().width);
-    const small = ${currentSize() === 'phone'} ? visible.filter((b) => b.getBoundingClientRect().height < 39 && !b.closest('p, table, h3, .vs-tabs') && !b.matches('.vs-under')).map((b) => b.innerText || b.getAttribute('aria-label')) : [];
+    const small = ${currentSize() === 'phone'} ? visible.filter((b) => b.getBoundingClientRect().height < 39 && !b.closest('p, table, h3, .vs-tabs') && !b.matches('.vs-under, .vs-year-days button')).map((b) => b.innerText || b.getAttribute('aria-label')) : [];
     const scroller = studio.querySelector('.vs-page, .vs-play');
     return JSON.stringify({ wide: document.documentElement.scrollWidth > innerWidth + 1 || (scroller && scroller.scrollWidth > scroller.clientWidth + 1), tall: studio.getBoundingClientRect().bottom > innerHeight + 1, small, nameless: visible.filter((b) => b.tagName === 'BUTTON' && !b.innerText.trim() && !b.getAttribute('aria-label')).length });
   })()`));

@@ -20,11 +20,16 @@ export function addMonths(date, n) {
   return iso(d);
 }
 
+/** 53 weeks, the last one with this date in it. */
+export const yearOf = (date) => { const last = weekOf(date)[0]; return Array.from({ length: 53 }, (_, i) => weekOf(addDays(last, 7 * (i - 52)))); };
+
 export const longDay = (date, withYear) => text(date, { weekday: 'long', day: 'numeric', month: 'long', ...(withYear && { year: 'numeric' }) });
 /** Browsers differ about the comma. */
 export const shortDay = (date) => text(date, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 export const monthName = (date) => text(date, { month: 'long', year: 'numeric' });
 export const weekName = (days) => `${text(days[0], { day: 'numeric', month: 'short' })} to ${text(days[6], { day: 'numeric', month: 'short', year: 'numeric' })}`;
+export const yearName = (weeks) => [weeks[0][0], weeks.at(-1)[6]].map((d) => text(d, { month: 'short', year: 'numeric' })).join(' to ');
+export const shortMonth = (date) => text(date, { month: 'short' });
 export const nearName = (date, today) => ({ [today]: 'Today', [addDays(today, 1)]: 'Tomorrow', [addDays(today, -1)]: 'Yesterday' })[date];
 export const dayName = (date, today) => nearName(date, today) ?? shortDay(date);
 /** In the middle of a sentence. */
@@ -49,4 +54,19 @@ export function planChanges(words, date, perDay, planned = {}) {
 export function activityOf({ date, studied, reviews }, today) {
   const n = studied + (date < today ? reviews : 0);
   return [1, 5, 10, 20].filter((from) => n >= from).length;
+}
+
+/** Totals up to today. A run is days in a row with activity; today doesn't break it before it is over. */
+export function yearSummary(days, today) {
+  const past = days.filter((d) => d.date <= today);
+  let run = 0;
+  let longest = 0;
+  past.forEach((d) => { run = activityOf(d, today) ? run + 1 : d.date === today ? run : 0; longest = Math.max(longest, run); });
+  return {
+    studied: past.reduce((n, d) => n + d.studied, 0),
+    reviews: past.reduce((n, d) => n + (d.date < today ? d.reviews : 0), 0),
+    active: past.filter((d) => activityOf(d, today)).length,
+    longest,
+    current: run,
+  };
 }

@@ -7,7 +7,7 @@ import { lessonKey, lessonOf, placeOf } from '../components/vocab/lesson';
 import { isFresh, missedWords, running } from '../components/vocab/learnStores';
 import PlanDialog from '../components/vocab/PlanDialog';
 import ReminderDialog from '../components/vocab/ReminderDialog';
-import { activityOf, addDays, addMonths, dayName, isDate, longDay, monthName, monthOf, nearName, onDay, shortDay, weekName, weekOf } from '../components/vocab/plan';
+import { activityOf, addDays, addMonths, dayName, isDate, longDay, monthName, monthOf, nearName, onDay, shortDay, shortMonth, weekName, weekOf, yearName, yearOf, yearSummary } from '../components/vocab/plan';
 import { usePrefs } from '../components/vocab/usePrefs';
 import useMenu from '../components/vocab/useMenu';
 import { useStudio } from '../components/vocab/VocabularyStudio';
@@ -17,7 +17,7 @@ import { choosePlanWords, getPlanDay, getPlanRange, savePlanSettings } from '../
 
 const HOME = '/english/vocabulary';
 const PLANNER = `${HOME}/planner`;
-const VIEWS = { day: 'Day', week: 'Week', month: 'Month' };
+const VIEWS = { day: 'Day', week: 'Week', month: 'Month', year: 'Year' };
 const NEW_PER_DAY = [5, 10, 15, 20, 25, 30];
 const LOAD_ERROR = 'The plan could not be loaded. The server may still be waking up.';
 const SHOWN_REVIEWS = 10;
@@ -288,6 +288,8 @@ function Week({ range, onOpen }) {
   );
 }
 
+const HeatKey = () => <div className="vs-row vs-muted vs-heat-key"><span>Studied: none</span>{[0, 1, 2, 3, 4].map((n) => <i key={n} className={`is-heat-${n}`} />)}<span>20 or more</span></div>;
+
 function Month({ range, date, onOpen }) {
   const days = new Map(range.days.map((d) => [d.date, d]));
   return (
@@ -306,19 +308,59 @@ function Month({ range, date, onOpen }) {
           );
         })}
       </div>
-      <div className="vs-row vs-muted vs-heat-key"><span>Studied: none</span>{[0, 1, 2, 3, 4].map((n) => <i key={n} className={`is-heat-${n}`} />)}<span>20 or more</span></div>
+      <HeatKey />
       <p className="vs-muted">The large number is how many words are planned, the bar how many of them are studied, and a small 9/12 is the exam. Open a day to see its words.</p>
     </>
   );
 }
 
+const ARROWS = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 };
+
+/** One column a week, as in GitHub's calendar. The squares are too small to open a day by accident, so a tap first says what is in it. */
+function Year({ range, date, onOpen }) {
+  const { today } = range;
+  const scroller = useRef(null);
+  const [chosen, setChosen] = useState(date);
+  const days = new Map(range.days.map((d) => [d.date, d]));
+  const weeks = yearOf(date);
+  const { studied, reviews, active, longest, current } = yearSummary(range.days, today);
+  useEffect(() => { scroller.current.scrollLeft = scroller.current.scrollWidth; }, []); // the newest weeks first
+  const onKeyDown = (e) => {
+    const next = ARROWS[e.key] && addDays(chosen, ARROWS[e.key]);
+    if (!days.has(next)) return;
+    e.preventDefault();
+    setChosen(next);
+    scroller.current.querySelector(`[data-date="${next}"]`).focus();
+  };
+  return (
+    <>
+      <p>{active ? <><strong>{plural(studied, 'word')} studied</strong>{reviews > 0 && ` and ${plural(reviews, 'review')} answered`} on {plural(active, 'day')}. Longest run: {plural(longest, 'day')}{current > 1 && `, now ${current}`}.</> : 'Nothing studied in this year yet.'}</p>
+      <div className="vs-year" ref={scroller}>
+        <div className="vs-year-months" aria-hidden="true">{weeks.map((w, i) => { const first = w.find((d) => d.endsWith('-01')); return first && i < 51 ? <span key={w[0]} style={{ gridColumn: `${i + 2} / span 3` }}>{shortMonth(first)}</span> : null; })}</div>
+        <div className="vs-year-days" role="group" aria-label="Words studied on each day. The arrow keys move between days." onKeyDown={onKeyDown}>
+          {['Mon', '', 'Wed', '', 'Fri', '', 'Sun'].map((d, i) => <span key={i} aria-hidden="true">{d}</span>)}
+          {weeks.flat().map((d) => <button key={d} type="button" data-date={d} tabIndex={d === chosen ? 0 : -1} aria-pressed={d === chosen} title={`${shortDay(d)}: ${describe(days.get(d))}`} aria-label={`${longDay(d, true)}: ${describe(days.get(d))}`} className={`is-heat-${activityOf(days.get(d), today)}${d === today ? ' is-today' : ''}${d > today ? ' is-other' : ''}`} onClick={() => setChosen(d)} />)}
+        </div>
+      </div>
+      <HeatKey />
+      <div className="vs-card vs-row" aria-live="polite">
+        <div className="vs-grow"><strong>{longDay(chosen, true)}</strong><p className="vs-muted">{describe(days.get(chosen))}</p></div>
+        <button type="button" className="vs-btn" onClick={() => onOpen(chosen)}>Open this day</button>
+      </div>
+    </>
+  );
+}
+
+const SHOWN = { week: [Week, weekOf], month: [Month, (date) => monthOf(date).flat()], year: [Year, (date) => yearOf(date).flat()] };
+
 function Overview({ view, date, onOpen }) {
-  const days = view === 'week' ? weekOf(date) : monthOf(date).flat();
+  const [View, daysOf] = SHOWN[view];
+  const days = daysOf(date);
   const { data, failed, reload } = useFresh(`${days[0]} ${days.at(-1)}`, () => getPlanRange(days[0], days.at(-1)));
   return (
     <div className="vs-page">
       <div className="vs-stack">
-        {data ? (view === 'week' ? <Week range={data} onOpen={onOpen} /> : <Month range={data} date={date} onOpen={onOpen} />) : failed ? <LoadError message={LOAD_ERROR} onRetry={reload} /> : <LoadingSpinner />}
+        {data ? <View key={days[0]} range={data} date={date} onOpen={onOpen} /> : failed ? <LoadError message={LOAD_ERROR} onRetry={reload} /> : <LoadingSpinner />}
       </div>
     </div>
   );
@@ -341,13 +383,14 @@ export default function VocabularyPlannerPage() {
   const onSettings = useCallback((value, reload) => setSettings({ value, reload }), []);
   const view = VIEWS[params.get('view')] ? params.get('view') : 'day';
   const today = overview?.plan.date;
-  const date = isDate(asked) ? asked : today;
+  const wanted = isDate(asked) ? asked : today;
+  const date = view === 'year' && wanted > today ? today : wanted; // a year looks back
 
   const open = (to, nextView = view) => navigate(`${PLANNER}${to === today ? '' : `/${to}`}${nextView === 'day' ? '' : `?view=${nextView}`}`);
   if (!today) return <div className="vs-page">{isOffline ? <LoadError message={LOAD_ERROR} onRetry={refresh} /> : <LoadingSpinner />}</div>;
 
-  const step = (by) => (view === 'day' ? addDays(date, by) : view === 'week' ? addDays(date, 7 * by) : addMonths(date, by));
-  const title = view === 'day' ? longDay(date) : view === 'week' ? weekName(weekOf(date)) : monthName(date);
+  const step = (by) => (view === 'day' ? addDays(date, by) : view === 'week' ? addDays(date, 7 * by) : view === 'month' ? addMonths(date, by) : addDays(date, 364 * by));
+  const title = view === 'day' ? longDay(date) : view === 'week' ? weekName(weekOf(date)) : view === 'month' ? monthName(date) : yearName(yearOf(date));
   return (
     <>
       <div className="vs-plan-bar">

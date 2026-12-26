@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { activityOf, addDays, addMonths, dayName, isDate, monthOf, planChanges, weekOf } from './plan.js';
+import { activityOf, addDays, addMonths, dayName, isDate, monthOf, planChanges, weekOf, yearOf, yearSummary } from './plan.js';
 
 test('weeks start on Monday and cross months and years', () => {
   assert.deepEqual([weekOf('2027-01-01')[0], weekOf('2027-01-01')[6]], ['2026-12-28', '2027-01-03']);
@@ -40,4 +40,18 @@ test('the colour of a day follows what was done, not what was planned', () => {
   const level = (studied, reviews, date = '2026-12-20') => activityOf({ date, planned: 30, studied, reviews }, '2026-12-26');
   assert.deepEqual([level(0, 0), level(1, 0), level(3, 2), level(10, 0), level(15, 9)], [0, 1, 2, 3, 4]);
   assert.equal(level(0, 12, '2026-12-26'), 0, 'reviews that still wait are not activity');
+});
+
+test('a year is 53 whole weeks that end with this one', () => {
+  const weeks = yearOf('2026-12-26');
+  assert.equal(weeks.length, 53);
+  assert.equal(new Set(weeks.flat()).size, 371);
+  assert.deepEqual([weeks[0][0], weeks.at(-1)[0], weeks.at(-1)[6]], ['2025-12-22', '2026-12-21', '2026-12-27']);
+});
+
+test('the year counts what was done, and today does not break a run', () => {
+  const day = (date, studied, reviews = 0) => ({ date, planned: 9, studied, reviews });
+  const days = [day('2026-12-20', 1), day('2026-12-21', 2), day('2026-12-22', 0, 3), day('2026-12-23', 0), day('2026-12-24', 4), day('2026-12-25', 5), day('2026-12-26', 0, 7), day('2026-12-27', 0, 8)];
+  assert.deepEqual(yearSummary(days, '2026-12-26'), { studied: 12, reviews: 3, active: 5, longest: 3, current: 2 });
+  assert.equal(yearSummary(days, '2026-12-24').current, 1);
 });

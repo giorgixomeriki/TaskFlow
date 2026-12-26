@@ -194,6 +194,37 @@ await run(async () => {
     check((await text('.vs-month .is-today')).includes('11/12'), 'and shows its exam');
   });
 
+  await part('A year', async () => {
+    for (const size of ['desktop', 'laptop', 'phone']) {
+      await resize(size);
+      await open(`${PLANNER}?view=year`);
+      await waitFor("!!document.querySelector('.vs-year')");
+      await layout('year');
+      await shot('year');
+    }
+    check(await evaluate("document.querySelectorAll('.vs-year-days button').length") === 371, 'the year has 53 weeks');
+    check(await evaluate("(() => { const r = document.querySelector('.vs-year .is-today').getBoundingClientRect(); return r.left > 0 && r.right <= innerWidth; })()"), 'a phone starts at the newest weeks');
+    const studied = count(`vocabulary_plan_entries where studied_at is not null and removed_at is null and date <= '${today}'`);
+    check((await page()).includes(`${studied} words studied`), `the total is what the lists hold (${studied} words)`);
+    check(await evaluate("document.querySelector('.vs-year .is-today').className.includes('is-heat-2')"), 'today has the same colour as in the month');
+    const earlier = addDays(weekOf(today)[0], -7);
+    await evaluate(`document.querySelector('[data-date="${earlier}"]').click()`);
+    await says(String(sql(`select count(*) || ' words planned, ' || count(studied_at) || ' studied' from vocabulary_plan_entries where date = '${earlier}'`)));
+    check(true, 'a tap says what was studied');
+    await evaluate(`document.querySelector('[data-date="${earlier}"]').focus()`);
+    await press('ArrowDown');
+    check(await evaluate('document.activeElement.dataset.date') === addDays(earlier, 1), 'arrow keys move between days');
+    await click('Open this day');
+    await waitFor(`location.pathname.endsWith('/planner/${addDays(earlier, 1)}')`);
+    check(true, 'and the day opens');
+    await open(`${PLANNER}?view=year`);
+    await waitFor("!!document.querySelector('.vs-year')");
+    await click('Previous year');
+    await says('Nothing studied in this year yet');
+    await click('Next year');
+    await says('words studied');
+  });
+
   await part('Spreading words around what is planned', async () => {
     const start = addDays(today, 20);
     const planned = (n) => count(`vocabulary_plan_entries where date = '${addDays(start, n)}' and removed_at is null`);
