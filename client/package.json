@@ -13,7 +13,10 @@
     "e2e:lesson": "node e2e/vocabulary-lesson.e2e.mjs",
     "e2e:offline": "node e2e/vocabulary-offline.e2e.mjs",
     "e2e:planner": "node e2e/vocabulary-planner.e2e.mjs",
-    "test": "node --test src/components/vocab/exercises.test.js src/components/vocab/sorting.test.js src/components/vocab/outbox.test.js src/components/vocab/sessions.test.js src/components/vocab/plan.test.js src/components/vocab/lesson.test.js src/offline/grading.test.js src/offline/createOffline.test.js src/offline/exports.test.js"
+    "e2e:grammar": "node e2e/grammar.e2e.mjs",
+    "e2e:grammar-pages": "node e2e/grammar-pages.e2e.mjs",
+    "e2e:grammar-offline": "node e2e/grammar-offline.e2e.mjs",
+    "test": "node --test src/components/grammar/grammar.test.js src/components/vocab/exercises.test.js src/components/vocab/sorting.test.js src/components/vocab/outbox.test.js src/components/vocab/sessions.test.js src/components/vocab/plan.test.js src/components/vocab/lesson.test.js src/offline/grading.test.js src/offline/createOffline.test.js src/offline/exports.test.js"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

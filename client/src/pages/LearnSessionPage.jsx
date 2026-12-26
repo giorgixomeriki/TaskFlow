@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import EnglishConnectGate from '../components/EnglishConnectGate';
 import LoadingSpinner from '../components/LoadingSpinner';
 import LoadError from '../components/LoadError';
@@ -43,7 +43,7 @@ function Feedback({ item, pace, busy, onDispute, onContinue }) {
   const { feedback } = item;
   const isDiagnostic = item.purpose === 'Diagnostic';
   const note = !isDiagnostic && confidenceNote(feedback);
-  const canDispute = OPEN_ENDED.includes(item.type) && feedback.isCorrect === false && feedback.answer && item.canHint !== undefined && !item.hint;
+  const canDispute = onDispute && OPEN_ENDED.includes(item.type) && feedback.isCorrect === false && feedback.answer && item.canHint !== undefined && !item.hint;
   const buttonRef = useRef(null);
   useEffect(() => { buttonRef.current?.focus(); }, []);
 
@@ -116,7 +116,7 @@ function BossBar({ items }) {
   );
 }
 
-function Summary({ summary }) {
+function Summary({ summary, back, isOffline }) {
   const navigate = useNavigate();
   const { stepsDone, stepsTotal, firstTryCorrect, firstTryTotal, skills, newWords, wordsReviewed, mistakes, streakDays, confidence, newMilestones = [], checks = [], boss } = summary;
   return (
@@ -196,8 +196,8 @@ function Summary({ summary }) {
       )}
 
       <div className="en-row">
-        <button type="button" className="btn-gradient en-main" onClick={() => navigate('/english')}>Done</button>
-        {mistakes.length > 0 && <button type="button" className="en-ghost" onClick={() => navigate('/english/mistakes')}>Open my mistakes</button>}
+        <button type="button" className="btn-gradient en-main" onClick={() => navigate(back)}>Done</button>
+        {mistakes.length > 0 && !isOffline && <button type="button" className="en-ghost" onClick={() => navigate('/english/mistakes')}>Open my mistakes</button>}
       </div>
     </div>
   );
@@ -225,8 +225,18 @@ function Timer() {
   );
 }
 
-function Player() {
-  const { id } = useParams();
+/** The session as the server keeps it. */
+const serverSource = (id) => ({
+  load: () => getLearnSession(id), answer: (itemId, body) => answerLearnItem(id, itemId, body), hint: (itemId) => getLearnHint(id, itemId),
+  dispute: (itemId) => disputeLearnItem(id, itemId), complete: () => completeLearnSession(id),
+});
+
+/**
+ * Plays a session step by step.
+ * @param {{source: {load: Function, answer: Function, hint: Function, dispute?: Function, complete: Function}, back: string, isOffline?: boolean}} props
+ *   source: the server, or a downloaded topic; back: where leaving and finishing lead
+ */
+export function SessionPlayer({ source, back, isOffline = false }) {
   const navigate = useNavigate();
   const [session, setSession] = useState(null);
   const [currentId, setCurrentId] = useState(null);
@@ -244,17 +254,17 @@ function Player() {
   const finish = useCallback(async () => {
     setLoadError('');
     try {
-      setSummary(await completeLearnSession(id));
+      setSummary(await source.complete());
     } catch (err) {
       setLoadError(messageFrom(err, 'Your answers are saved, but the summary could not be loaded.'));
     }
-  }, [id]);
+  }, [source]);
 
   const load = useCallback(async () => {
     setLoadError('');
     setUnsaved(null);
     try {
-      const data = await getLearnSession(id);
+      const data = await source.load();
       const open = data.isEnded ? null : nextOpen(data.items);
       setSession(data);
       setCurrentId(open);
@@ -262,7 +272,7 @@ function Player() {
     } catch (err) {
       setLoadError(messageFrom(err, 'Your session could not be loaded. Everything you answered is saved.'));
     }
-  }, [id, finish]);
+  }, [source, finish]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -286,7 +296,7 @@ function Player() {
     setUnsaved(null);
     setNotice('');
     try {
-      const result = await answerLearnItem(id, currentId, {
+      const result = await source.answer(currentId, {
         answer, skip, confidence, responseTimeMilliseconds: Math.min(Date.now() - shownAt.current, MAX_RESPONSE_MS),
       });
       const items = session.items.map((i) => (i.id === currentId ? { ...i, feedback: result.feedback } : i.id === result.replacedItem?.id ? result.replacedItem : i));
@@ -302,12 +312,12 @@ function Player() {
       busyRef.current = false;
       setBusy(false);
     }
-  }, [id, currentId, session, load, moveOn]);
+  }, [source, currentId, session, load, moveOn]);
 
   const showHint = async () => {
     setNotice('');
     try {
-      setHint(await getLearnHint(id, currentId));
+      setHint(await source.hint(currentId));
     } catch (err) {
       setNotice(messageFrom(err, 'The hint could not be loaded. Please try again.'));
     }
@@ -317,11 +327,11 @@ function Player() {
     setBusy(true);
     setNotice('');
     try {
-      const { feedback } = await disputeLearnItem(id, currentId);
+      const { feedback } = await source.dispute(currentId);
       // A second go at a sentence the learner stands by would be pointless.
       const text = session.items.find((i) => i.id === currentId).text;
       const retry = session.items.find((i) => i.isRetry && !i.feedback && i.text === text);
-      const skipped = retry && await answerLearnItem(id, retry.id, { skip: true }).catch(() => null);
+      const skipped = retry && await source.answer(retry.id, { skip: true }).catch(() => null);
       setSession({
         ...session,
         items: session.items.map((i) => (i.id === currentId ? { ...i, feedback } : skipped && i.id === retry.id ? { ...i, feedback: skipped.feedback } : i)),
@@ -334,7 +344,7 @@ function Player() {
   };
 
   if (loadError) return <LoadError message={loadError} onRetry={load} />;
-  if (summary) return <Summary summary={summary} />;
+  if (summary) return <Summary summary={summary} back={back} isOffline={isOffline} />;
   const item = session?.items.find((i) => i.id === currentId);
   if (!item) return <LoadingSpinner />;
 
@@ -345,7 +355,7 @@ function Player() {
   return (
     <div className={`en-page${item.type === 'Module' ? ' is-wide' : ''}`} ref={topRef}>
       <div className="en-row en-between">
-        <button type="button" className="en-ghost" onClick={() => navigate('/english')}>← Save and leave</button>
+        <button type="button" className="en-ghost" onClick={() => navigate(back)}>← Save and leave</button>
         <span className="en-row"><Timer /><button type="button" className="en-ghost" disabled={busy} onClick={finish}>Finish now</button></span>
       </div>
       <div className="en-progress" role="progressbar" aria-label="Session progress" aria-valuemin={0} aria-valuemax={session.items.length} aria-valuenow={done}>
@@ -359,7 +369,7 @@ function Player() {
 
       <div className={item.type === 'Module' ? '' : 'en-card en-exercise'} key={item.id}>
         {item.feedback
-          ? <Feedback item={item} pace={pace} busy={busy} onDispute={dispute} onContinue={() => moveOn(session.items)} />
+          ? <Feedback item={item} pace={pace} busy={busy} onDispute={source.dispute && dispute} onContinue={() => moveOn(session.items)} />
           : <Exercise item={item} busy={busy} submit={submit} />}
       </div>
 
@@ -367,7 +377,7 @@ function Player() {
       {notice && <ErrorBox message={notice} />}
       {unsaved && (
         <div className="en-stack" role="alert">
-          <ErrorBox message="Your answer wasn’t saved. Check your connection and try again; nothing is lost." />
+          <ErrorBox message={isOffline ? 'Your answer wasn’t saved: this device may be out of space. Free some and try again.' : 'Your answer wasn’t saved. Check your connection and try again; nothing is lost.'} />
           <button type="button" className="btn-gradient" disabled={busy} onClick={() => submit(unsaved.answer, unsaved)}>Send my answer again</button>
         </div>
       )}
@@ -382,5 +392,8 @@ function Player() {
 }
 
 export default function LearnSessionPage() {
-  return <EnglishConnectGate><Player /></EnglishConnectGate>;
+  const { id } = useParams();
+  const back = useLocation().state?.from ?? '/english';
+  const source = useMemo(() => serverSource(id), [id]);
+  return <EnglishConnectGate><SessionPlayer source={source} back={back} /></EnglishConnectGate>;
 }

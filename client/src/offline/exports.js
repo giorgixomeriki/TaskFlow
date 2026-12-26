@@ -38,3 +38,9 @@ export async function savePdf(date, title, data) {
   const { default: makePdf, loadFonts } = await import('./pdf.js');
   save(new Blob([await makePdf({ title, sections: sectionsOf(data), fonts: await loadFonts() })], { type: 'application/pdf' }), `words-${date}.pdf`);
 }
+
+/** @param {string} name of the file, without its ending */
+export async function saveSheetPdf(name, sheet) {
+  const { makeSheetPdf, loadFonts } = await import('./pdf.js');
+  save(new Blob([await makeSheetPdf({ sheet, fonts: await loadFonts() })], { type: 'application/pdf' }), `${name}.pdf`);
+}

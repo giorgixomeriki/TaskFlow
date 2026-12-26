@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import ErrorBox from '../ErrorBox';
 import { messageFrom, startLearnSession } from '../../services/englishLearnService';
 
@@ -17,8 +17,10 @@ export function ReplaceSession({ busy, onReplace, onKeep }) {
 }
 
 /** One button that starts a given kind of session from any page. */
-export default function StartPractice({ options, label, hasActive = false }) {
+/** @param {{options: object, label: React.ReactNode, hasActive?: boolean, className?: string, disabled?: boolean}} props hasActive: there is an unfinished session, so ask at once */
+export default function StartPractice({ options, label, hasActive = false, className = 'btn-gradient', disabled = false }) {
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState('');
@@ -29,7 +31,7 @@ export default function StartPractice({ options, label, hasActive = false }) {
     try {
       const session = await startLearnSession({ ...options, replace });
       // Without `replace` the server returns the unfinished session, whatever kind it is.
-      if (session.mode === options.mode) navigate(`/english/learn/${session.id}`);
+      if (session.mode === options.mode) navigate(`/english/learn/${session.id}`, { state: { from: `${pathname}${search}` } });
       else setAsking(true);
     } catch (err) {
       setError(messageFrom(err, 'The session could not be started. Please try again.'));
@@ -42,7 +44,7 @@ export default function StartPractice({ options, label, hasActive = false }) {
     <div className="en-stack">
       {asking
         ? <ReplaceSession busy={busy} onReplace={() => start(true)} onKeep={() => setAsking(false)} />
-        : <button type="button" className="btn-gradient" disabled={busy} onClick={() => (hasActive ? setAsking(true) : start(false))}>{busy ? 'Preparing…' : label}</button>}
+        : <button type="button" className={className} disabled={busy || disabled} onClick={() => (hasActive ? setAsking(true) : start(false))}>{busy ? 'Preparing…' : label}</button>}
       {error && <ErrorBox message={error} />}
     </div>
   );

@@ -13,6 +13,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { openBrowser, sleep } from './browser.mjs';
+import { createAnswer, get } from './session.mjs';
 
 const BASE = `http://localhost:${5183 + Number(process.env.DEMO_PORTS ?? 0)}`;
 const DB = `english_coach_${process.env.DEMO_NAME ?? 'e2e'}`;
@@ -24,7 +25,8 @@ const problems = [];
 const check = (ok, what) => { console.log(`${ok ? '  ok  ' : ' FAIL '} ${what}`); if (!ok) problems.push(what); };
 
 sql('select 1'); // fails here, before touching a page, when another demo is on this port
-const { send, evaluate, waitFor, button, click, type, press, open, resize, shot, close, consoleErrors, currentSize } = await openBrowser({ base: BASE, sizes: SIZES, shots: SHOTS });
+const browser = await openBrowser({ base: BASE, sizes: SIZES, shots: SHOTS });
+const { send, evaluate, waitFor, button, click, type, press, open, resize, shot, close, consoleErrors, currentSize } = browser;
 
 /** Nothing may stick out sideways, and everything tappable has to be big enough for a thumb. */
 const layout = async (where) => {
@@ -45,67 +47,7 @@ const current = () => {
   const [type_, purpose, content] = sql(`select type || '§' || purpose || '§' || content_json from practice_session_items where id = '${id}'`).split('§');
   return { id, type: type_, purpose, content: JSON.parse(content) };
 };
-const get = (content, name) => content[name] ?? content[name[0].toUpperCase() + name.slice(1)];
-
-/** Answers the step on screen. `how`: right, wrong, unsure or keyboard. */
-async function answer(step, how) {
-  const { type: kind, content } = step;
-  const right = how !== 'wrong';
-  const text = get(content, 'answer');
-  if (kind === 'Lesson') return click('Got it');
-  if (kind === 'WordCard') return click('Learn this word');
-  if (kind === 'Module') return click('Skip this activity');
-  if (kind === 'Write') { await type('.en-input', 'I have written something here.'); return click('Compare with an example'); }
-  if (kind === 'Story') {
-    for (let n = 0; n < 12 && !(await evaluate(`!!${button('Now from memory')}`)); n += 1) {
-      await evaluate("document.querySelector('.en-options .en-option').click()");
-      await sleep(60);
-      if (n === 1) { await layout('a story'); await shot('story-middle'); }
-    }
-    await shot('story-end');
-    return click('Now from memory');
-  }
-  if (kind === 'Sort') {
-    for (const [phrase, group] of get(content, 'pairs')) {
-      await waitFor(`document.querySelector('.en-sort-card')?.innerText === ${JSON.stringify(phrase)}`);
-      await evaluate(`[...document.querySelectorAll('.en-sort button')].find((b) => b.innerText === ${JSON.stringify(group)}).click()`);
-    }
-    return null;
-  }
-  if (kind === 'Match') {
-    for (const [word, meaning] of get(content, 'pairs')) {
-      await evaluate(`(() => { const [l, r] = document.querySelectorAll('.en-match > div'); [...l.children].find((b) => b.innerText === ${JSON.stringify(word)}).click(); })()`);
-      await sleep(20);
-      await evaluate(`(() => { const r = document.querySelectorAll('.en-match > div')[1]; [...r.children].find((b) => !b.disabled && b.innerText === ${JSON.stringify(meaning)}).click(); })()`);
-      await sleep(20);
-    }
-    return null;
-  }
-  if (kind === 'Choice') {
-    const option = get(content, 'options').map((o) => get(o, 'text')).findIndex((o) => (o === text) === right);
-    if (how === 'keyboard') { await press(String(option + 1)); await sleep(50); return press('Enter'); }
-    await evaluate(`document.querySelectorAll('.en-option')[${option}].click()`);
-  } else if (kind === 'Spot') {
-    await evaluate(`(() => { const all = [...document.querySelectorAll('.en-spot button')]; all.find((b) => (b.innerText.replace(/^[^\\w']+|[^\\w']+$/g, '') === ${JSON.stringify(text)}) === ${right}).click(); })()`);
-  } else if (kind === 'Order') {
-    const words = right ? text.replace(/[.?!]$/, '').split(' ') : [null];
-    for (const word of words) {
-      await evaluate(`(() => { const all = [...document.querySelectorAll('.en-tiles .en-tile:not(:disabled)')]; (all.find((b) => b.innerText.toLowerCase() === ${JSON.stringify(word?.replace(/[,.]/g, '').toLowerCase() ?? '')}) ?? all.find((b) => b.innerText.replace(/[,.?!]/g, '').toLowerCase() === ${JSON.stringify(word?.replace(/[,.]/g, '').toLowerCase() ?? '')}) ?? all[0]).click(); })()`);
-      await sleep(15);
-    }
-  } else if (kind === 'Cloze') {
-    for (const [i, gap] of text.split(' / ').entries()) {
-      await evaluate(`(() => { const el = document.querySelectorAll('.en-gap')[${i}]; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(right ? gap : 'zzz')}); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-      await sleep(20);
-    }
-  } else {
-    const selector = kind === 'Fill' ? '.en-gap' : '.en-input';
-    await type(selector, right ? text : `${kind === 'Fill' ? 'zzz' : `${text} wrong`}`);
-    if (how === 'keyboard') { await evaluate(`document.querySelector('${selector}').focus()`); return press('Enter'); }
-  }
-  await sleep(30);
-  return click(how === 'unsure' ? 'Check: not sure' : 'Check: I’m sure');
-}
+const answer = createAnswer(browser, layout);
 
 /** Plays until the summary. `choose(step, n)` decides how each step is answered. */
 async function play(name, choose) {
@@ -332,9 +274,9 @@ try {
     await layout('progress');
     await shot('progress');
     await open('/english/grammar/reported-speech');
-    await waitFor(`!!${button('Practise this topic')}`, 'practice for an older lesson');
+    await waitFor(`!!${button('Practise')}`, 'practice for an older lesson');
     await layout('grammar lesson');
-    await evaluate(`${button('Practise this topic')}.scrollIntoView({ block: 'end' })`);
+    await evaluate(`${button('Practise')}.scrollIntoView({ block: 'end' })`);
     await shot('lesson');
   }
   check(consoleErrors.length === 0, `no errors in the browser console${consoleErrors.length ? `: ${[...new Set(consoleErrors)].slice(0, 3).join(' | ')}` : ''}`);

@@ -3,12 +3,15 @@
  * answering the questions of a session, and checking the layout.
  *
  * Start the demo first: DEMO_NAME=vocab DEMO_PORTS=10 ./demo-english.sh
+ * For another demo, give the test the same DEMO_NAME and DEMO_PORTS. It empties that learner's vocabulary, practice and grammar plan,
+ * and needs the whole word library, not only the demo's few packs.
  */
 import { execFileSync } from 'node:child_process';
 import { openBrowser } from './browser.mjs';
 
-const BASE = `http://localhost:${process.env.PORT ?? 5193}`;
-const DB = 'english_coach_vocab';
+const OFFSET = Number(process.env.DEMO_PORTS ?? 10);
+const BASE = `http://localhost:${process.env.PORT ?? 5183 + OFFSET}`;
+const DB = `english_coach_${process.env.DEMO_NAME ?? 'vocab'}`;
 export const SIZES = { desktop: [1440, 900, false], laptop: [1100, 760, false], phone: [375, 740, true] };
 export const HOME = '/english/vocabulary';
 export const sql = (query) => execFileSync('psql', ['-h', 'localhost', '-d', DB, '-Atc', query], { encoding: 'utf8' }).trim();
@@ -16,6 +19,7 @@ const problems = [];
 export const check = (ok, what) => { console.log(`${ok ? '  ok  ' : ' FAIL '} ${what}`); if (!ok) problems.push(what); };
 
 sql('delete from vocabulary_exams; delete from vocabulary_plan_entries; delete from vocabulary_plan_settings; delete from vocabulary_assessments; delete from vocabulary_review_attempts; delete from vocabulary_collections; delete from user_vocabularies; delete from vocabulary_words where owner_user_id is not null');
+sql('delete from learner_mistakes; delete from practice_session_items; delete from practice_sessions; delete from grammar_plan_entries; delete from grammar_topic_assessments'); // grammar is in the same planner
 
 export const browser = await openBrowser({ base: BASE, sizes: SIZES, shots: process.env.SHOTS });
 const { send, evaluate, waitFor, click, type, open, resize, shot, consoleErrors, currentSize, close } = browser;
@@ -26,9 +30,9 @@ export const count = (query) => Number(sql(`select count(*) from ${query}`));
 export const layout = async (where) => {
   const found = JSON.parse(await evaluate(`(() => {
     const studio = document.querySelector('.vs');
-    const visible = [...studio.querySelectorAll('button, input:not([type=checkbox]), a')].filter((b) => b.offsetParent && b.checkVisibility() && b.getBoundingClientRect().width);
-    const small = ${currentSize() === 'phone'} ? visible.filter((b) => b.getBoundingClientRect().height < 39 && !b.closest('p, table, h3, .vs-tabs') && !b.matches('.vs-under, .vs-year-days button')).map((b) => b.innerText || b.getAttribute('aria-label')) : [];
-    const scroller = studio.querySelector('.vs-page, .vs-play');
+    const visible = [...studio.querySelectorAll('button, input:not([type=checkbox]), a')].filter((b) => !b.closest('[inert]') && b.offsetParent && b.checkVisibility() && b.getBoundingClientRect().width);
+    const small = ${currentSize() === 'phone'} ? visible.filter((b) => b.getBoundingClientRect().height < 39 && !b.closest('p, table, h3, .gs-lines, .vs-tabs') && !b.matches('.vs-under, .vs-year-days button')).map((b) => b.innerText || b.getAttribute('aria-label')) : [];
+    const scroller = studio.querySelector('.gs-over .vs-page') ?? studio.querySelector('.vs-page, .vs-play');
     return JSON.stringify({ wide: document.documentElement.scrollWidth > innerWidth + 1 || (scroller && scroller.scrollWidth > scroller.clientWidth + 1), tall: studio.getBoundingClientRect().bottom > innerHeight + 1, small, nameless: visible.filter((b) => b.tagName === 'BUTTON' && !b.innerText.trim() && !b.getAttribute('aria-label')).length });
   })()`));
   if (found.wide || found.tall || found.small.length || found.nameless) check(false, `${currentSize()}: layout of ${where}: ${JSON.stringify(found)}`);

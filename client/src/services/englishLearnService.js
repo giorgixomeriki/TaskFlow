@@ -6,8 +6,8 @@ export const getLearnHome = async (minutes) => {
 };
 
 // Returns the unfinished session if there is one, unless `replace` is true.
-export const startLearnSession = async ({ mode = 'Mission', minutes = 60, replace = false, topicSlug } = {}) => {
-  const { data } = await englishApi.post('/learn/sessions', { mode, minutes, replace, topicSlug });
+export const startLearnSession = async ({ mode = 'Mission', minutes = 60, replace = false, topicSlug, topicSlugs } = {}) => {
+  const { data } = await englishApi.post('/learn/sessions', { mode, minutes, replace, topicSlug, topicSlugs });
   return data;
 };
 

@@ -18,7 +18,8 @@ import { useAuth } from '../context/AuthContext';
 import { useEnglishAuth } from '../context/EnglishAuthContext';
 import useSpeech, { englishVoices } from '../hooks/useSpeech';
 import { ExportButtons, downloadState } from '../offline/DayDownloads';
-import offline, { deviceToday, getAccount, install, sizeText, useInstallOffer, useIsOnline, useOffline } from '../offline/offline';
+import TopicDownloads from '../offline/TopicDownloads';
+import offline, { deviceToday, getAccount, install, sizeText, useGrammarOffline, useInstallOffer, useIsOnline, useOffline } from '../offline/offline';
 import { getPlanRange } from '../services/vocabularyStudioService';
 import '../components/vocab/studio.css';
 
@@ -34,7 +35,11 @@ const savedText = (iso) => new Date(iso).toLocaleString('en-GB', { day: 'numeric
 /** Whether there is a connection, and whether everything studied has reached the account. */
 function SyncState() {
   const isOnline = useIsOnline();
-  const { waiting, refused, sync } = useOffline();
+  const words = useOffline();
+  const grammar = useGrammarOffline();
+  const waiting = words.waiting + grammar.waiting;
+  const refused = words.refused + grammar.refused;
+  const sync = ['sending', 'failed'].find((s) => words.sync === s || grammar.sync === s) ?? 'idle';
   const { isAuthenticated, isUnreachable } = useAuth();
   const { status } = useEnglishAuth();
   const isSignedOut = !isAuthenticated && !isUnreachable && !localStorage.getItem('taskflow_token');
@@ -54,7 +59,8 @@ function SyncState() {
   );
 }
 
-function Shell({ children, isPlaying }) {
+/** What every page without a connection has around it. `back` is the same place with a connection. */
+export function Shell({ children, isPlaying, back = '/english/vocabulary/planner' }) {
   const [toast, setToast] = useState('');
   const [prefs] = usePrefs();
   const speech = useSpeech();
@@ -80,7 +86,7 @@ function Shell({ children, isPlaying }) {
         <header className="vs-offline-bar">
           <div className="vs-row">
             <strong className="vs-grow">Offline downloads</strong>
-            {isOnline && isAuthenticated && !isPlaying && <a href="/english/vocabulary/planner" className="vs-btn">Planner</a>}
+            {isOnline && isAuthenticated && !isPlaying && <a href={back} className="vs-btn">{back.endsWith('planner') ? 'Planner' : 'Grammar'}</a>}
           </div>
           <SyncState />
         </header>
@@ -151,7 +157,7 @@ function Downloads() {
   const { isLoaded, days, busy } = useOffline();
   const today = deviceToday();
   if (!isLoaded) return <div className="vs-page"><LoadingSpinner /></div>;
-  if (!getAccount()) return <div className="vs-page"><div className="vs-empty"><h1 className="vs-h2">Sign in to see your downloads</h1><p className="vs-muted">Downloaded words belong to one account.</p><a href="/login" className="vs-btn is-primary">Sign in</a></div></div>;
+  if (!getAccount()) return <div className="vs-page"><div className="vs-empty"><h1 className="vs-h2">Sign in to see your downloads</h1><p className="vs-muted">Downloads belong to one account.</p><a href="/login" className="vs-btn is-primary">Sign in</a></div></div>;
   return (
     <div className="vs-page">
       <div className="vs-stack vs-plan">
@@ -173,6 +179,7 @@ function Downloads() {
           {days.length > 0 && <p className="vs-muted">{sizeText(days.reduce((n, d) => n + d.bytes, 0))} in all. Removing a day here doesn’t change your plan, and answers that wait to be sent are kept.</p>}
         </section>
         <MoreDays />
+        <TopicDownloads />
         <InstallCard />
       </div>
     </div>

@@ -10,8 +10,8 @@
 import { execFileSync } from 'node:child_process';
 import { openBrowser, sleep } from './browser.mjs';
 
-const BASE = 'http://localhost:5193';
-const DB = 'english_coach_vocab';
+const BASE = `http://localhost:${5183 + Number(process.env.DEMO_PORTS ?? 10)}`;
+const DB = `english_coach_${process.env.DEMO_NAME ?? 'vocab'}`;
 const SIZES = { desktop: [1440, 900, false], laptop: [1100, 760, false], phone: [375, 740, true] };
 const HOME = '/english/vocabulary';
 

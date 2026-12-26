@@ -4,11 +4,27 @@ const BATCH = 100; // the API takes no more at once
 const REFUSED = [400, 413, 422];
 const FRESH_MS = 60 * 60 * 1000;
 
+/** Shows on a downloaded list of words what the server will find too: only days up to `today` count as studied. */
+function applyWords(day, records, today) {
+  let next = day;
+  const studied = new Map(records.filter((r) => r.wordId && r.action !== 'Start').map((r) => [r.wordId, r.isRecall]));
+  if (day.date <= today && day.day.words.some((w) => studied.has(w.item.id))) {
+    const words = day.day.words.map((w) => (studied.has(w.item.id) ? { ...w, isStudied: true, isRecalled: w.isRecalled || !!studied.get(w.item.id) } : w));
+    next = { ...next, day: { ...next.day, words } };
+  }
+  for (const { exam } of records) {
+    if (exam?.kind === 'Daily' && exam.date === day.date) next = { ...next, day: { ...next.day, counts: { ...next.day.counts, exam: { questions: exam.questions, correct: exam.correct } } } };
+  }
+  return next;
+}
+
 /**
  * Days kept on the device, and what was studied from them. Answers are stored
  * before the learner sees whether they were right, and forgotten only when the
  * server has confirmed them. Each has its own id, so sending one twice (after
  * a lost connection, or from two tabs) can't count twice.
+ *
+ * Grammar uses it too: there a "day" is a topic, and its `date` the topic's slug.
  *
  * Everything belongs to one account and is never shown or sent for another.
  *
@@ -16,10 +32,11 @@ const FRESH_MS = 60 * 60 * 1000;
  * @param {typeof import('./db.js').default} options.db
  * @param {(date: string) => Promise<object>} options.fetchDay
  * @param {(body: {sentAt: string, records: object[]}) => Promise<{done: string[]}>} options.send
+ * @param {(day: object, records: object[], today: string) => object} [options.apply] the downloaded copy after these answers, or the same object if they change nothing in it
  * @param {() => Promise<void>} options.keepApp makes the app itself open without a connection
  * @param {(work: () => Promise<any>) => Promise<any>} [options.alone] runs in one tab at a time
  */
-export function createOffline({ db, fetchDay, send, keepApp, alone = (work) => work(), now = () => new Date(), newId = () => crypto.randomUUID() }) {
+export function createOffline({ db, fetchDay, send, keepApp, apply = applyWords, alone = (work) => work(), now = () => new Date(), newId = () => crypto.randomUUID() }) {
   let owner = null; // whose downloads are shown
   let sender = null; // who is signed in and can be sent for
   let state = { isLoaded: false, days: [], waiting: 0, refused: 0, sync: 'idle', busy: {}, failed: {} };
@@ -73,28 +90,12 @@ export function createOffline({ db, fetchDay, send, keepApp, alone = (work) => w
     set({ days: state.days.filter((d) => d.date !== date), failed: without(state.failed, date) });
   }
 
-  /** Shows on the downloaded lists what the server will find too: only days up to `today` count as studied. */
-  async function mark(records, today) {
-    const studied = new Map(records.filter((r) => r.wordId && r.action !== 'Start').map((r) => [r.wordId, r.isRecall]));
-    for (const day of state.days.filter((d) => d.date <= today && d.day.words.some((w) => studied.has(w.item.id)))) {
-      const words = day.day.words.map((w) => (studied.has(w.item.id) ? { ...w, isStudied: true, isRecalled: w.isRecalled || !!studied.get(w.item.id) } : w));
-      await putDay({ ...day, day: { ...day.day, words } });
-    }
-  }
-
-  /** The result of an exam shows on the downloaded day at once, too. */
-  async function markExam(exam) {
-    const day = state.days.find((d) => d.date === exam.date);
-    if (day && exam.kind === 'Daily') await putDay({ ...day, day: { ...day.day, counts: { ...day.day.counts, exam: { questions: exam.questions, correct: exam.correct } } } });
-  }
-
   async function add(entries, today) {
     const at = now().toISOString();
     const records = entries.map((e) => ({ id: newId(), owner, at, ...e }));
-    await db.addRecords(records.map(({ isRecall, ...r }) => r));
+    await db.addRecords(records.map(({ isRecall, isIndependent, ...r }) => r));
     set({ waiting: state.waiting + records.length });
-    await mark(records, today);
-    for (const { exam } of records) if (exam) await markExam(exam);
+    for (const day of state.days) { const next = apply(day, records, today); if (next !== day) await putDay(next); }
     if (sender !== null) flush();
   }
 

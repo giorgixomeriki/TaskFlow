@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { sectionsOf, toCsv } from './exports.js';
-import makePdf, { parseFont } from './pdf.js';
+import SHEETS from '../components/grammar/sheets.js';
+import makePdf, { makeSheetPdf, parseFont } from './pdf.js';
 
 const item = (id, displayWord, georgian, definition) => ({ id, displayWord, georgian, definition, partOfSpeech: 'Noun', level: 'B1' });
 const words = [item('1', 'reliable', 'საიმედო', 'Able to be trusted, "always"'), item('2', '=cmd', 'ბრძანება', 'x\ny')];
@@ -32,4 +33,23 @@ test('a PDF is written, over several pages when it has to be', async () => {
   const table = Number(text.match(/startxref\n(\d+)/)[1]);
   assert.equal(text.slice(table, table + 4), 'xref');
   if (process.env.PDF) writeFileSync(process.env.PDF, file);
+});
+
+test('every grammar sheet becomes a PDF as narrow as a phone, with only letters the fonts have', async () => {
+  const [regular] = fonts.map(parseFont);
+  for (const sheet of SHEETS) {
+    const file = Buffer.from(await makeSheetPdf({ sheet, fonts })).toString('latin1');
+    assert.ok(file.startsWith('%PDF-1.7') && file.endsWith('%%EOF\n') && file.includes('/MediaBox [0 0 390 720]'), sheet.key);
+    const missing = new Set([...JSON.stringify(sheet)].filter((c) => c !== '\n' && !regular.has(c)));
+    assert.deepEqual([...missing], [], sheet.key);
+    if (process.env.SHEETS) writeFileSync(`${process.env.SHEETS}/${sheet.key}.pdf`, Buffer.from(file, 'latin1'));
+  }
+});
+
+test('every sheet has an explanation in both languages and even tables', () => {
+  assert.equal(new Set(SHEETS.map((s) => s.key)).size, SHEETS.length);
+  for (const s of SHEETS) {
+    assert.ok(/[ა-ჰ]/.test(s.titleKa) && /[ა-ჰ]/.test(s.aboutKa) && s.blocks.length > 1, s.key);
+    for (const b of s.blocks) assert.ok((b.rows ? b.rows.length > 2 && b.rows.every((r) => r.length === b.rows[0].length && r.length <= 4) : b.lines?.length), `${s.key}: ${b.title}`);
+  }
 });

@@ -4,29 +4,14 @@
  * server really is stopped for the offline part. Same demo as the other
  * vocabulary tests, with this build in front of it on a port of its own.
  */
-import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { addDays } from '../src/components/vocab/plan.js';
 import { sleep } from './browser.mjs';
+import { buildAndServe } from './preview.mjs';
 
-const PORT = '5194';
-const root = new URL('..', import.meta.url).pathname.replaceAll('%20', ' ').replaceAll("%27", "'");
-const folder = mkdtempSync(join(tmpdir(), 'taskflow-offline-'));
-const dist = join(folder, 'dist');
-const files = join(folder, 'files');
-const vite = join(root, 'node_modules/vite/bin/vite.js');
-execFileSync(process.execPath, [vite, 'build', '--outDir', dist, '--logLevel', 'error'], { cwd: root });
-
-let server = null;
-const isUp = () => fetch(`http://localhost:${PORT}/`).then(() => true, () => false);
-async function startServer() {
-  server = spawn(process.execPath, [vite, 'preview', '--outDir', dist, '--port', PORT, '--strictPort'], { cwd: root, stdio: 'ignore', env: { ...process.env, ENGLISH_API_URL: 'http://localhost:5190', TASKFLOW_API_URL: 'http://localhost:5111' } });
-  for (let i = 0; i < 100 && !(await isUp()); i += 1) await sleep(100);
-}
-async function stopServer() { const gone = new Promise((r) => { server.once('exit', r); }); server.kill(); await gone; }
-process.on('exit', () => { server?.kill(); rmSync(folder, { recursive: true, force: true }); });
+const { PORT, isUp, startServer, stopServer, files } = await buildAndServe();
 
 await startServer();
 process.env.PORT = PORT;

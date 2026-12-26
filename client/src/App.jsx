@@ -45,7 +45,15 @@ import EnglishReviewPage       from './pages/EnglishReviewPage';
 import EnglishProgressPage     from './pages/EnglishProgressPage';
 import EnglishTodayPage        from './pages/EnglishTodayPage';
 import DailySessionPage        from './pages/DailySessionPage';
-import GrammarPage             from './pages/GrammarPage';
+import GrammarStudio from './components/grammar/GrammarStudio';
+import GrammarOverviewPage from './pages/GrammarOverviewPage';
+import GrammarTopicsPage from './pages/GrammarTopicsPage';
+import GrammarComparePage from './pages/GrammarComparePage';
+import GrammarPracticePage from './pages/GrammarPracticePage';
+import GrammarSheetsPage from './pages/GrammarSheetsPage';
+import GrammarProgressPage from './pages/GrammarProgressPage';
+import EarlierLessonPage, { OldGrammarAddress } from './pages/GrammarPage';
+import OfflineGrammarPage, { OfflineSheetPage } from './pages/OfflineGrammarPage';
 import ReadingPage             from './pages/ReadingPage';
 import ListeningPage           from './pages/ListeningPage';
 import WritingPage             from './pages/WritingPage';
@@ -66,7 +74,14 @@ export default function App() {
 
   // Needs neither the server nor a login, so it doesn't wait for them.
   if (/^\/offline(\/|$)/.test(pathname)) {
-    return <Routes><Route path="/offline/:date?" element={<OfflinePage />} /></Routes>;
+    return (
+      <Routes>
+        <Route path="/offline/:date?" element={<OfflinePage />} />
+        <Route path="/offline/grammar/:slug" element={<OfflineGrammarPage />} />
+        <Route path="/offline/grammar/:slug/practice" element={<OfflineGrammarPage isPlaying />} />
+        <Route path="/offline/sheets/:key" element={<OfflineSheetPage />} />
+      </Routes>
+    );
   }
   if (isLoading) {
     return <><LoadingSpinner fullScreen /><OfflineHint /></>;
@@ -120,8 +135,17 @@ export default function App() {
             <Route path="progress" element={<VocabularyProgressPage />} />
           </Route>
           <Route path="/english/review"     element={<EnglishReviewPage />} />
-          <Route path="/english/grammar"        element={<GrammarPage />} />
-          <Route path="/english/grammar/:slug"  element={<GrammarPage />} />
+          <Route path="/english/grammar/lessons/:slug" element={<EarlierLessonPage />} />
+          <Route path="/english/grammar" element={<GrammarStudio />}>
+            <Route index element={<GrammarOverviewPage />} />
+            {/* One route for the list and an open topic, so the list stays as it is behind it. */}
+            <Route path="topics/:slug?" element={<GrammarTopicsPage />} />
+            <Route path="compare/:slug?" element={<GrammarComparePage />} />
+            <Route path="practice" element={<GrammarPracticePage />} />
+            <Route path="sheets/:key?" element={<GrammarSheetsPage />} />
+            <Route path="progress" element={<GrammarProgressPage />} />
+            <Route path=":slug" element={<OldGrammarAddress />} />
+          </Route>
           <Route path="/english/reading"        element={<ReadingPage />} />
           <Route path="/english/reading/:slug"  element={<ReadingPage />} />
           <Route path="/english/listening"      element={<ListeningPage />} />
