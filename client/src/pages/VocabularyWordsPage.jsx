@@ -7,6 +7,9 @@ import Rail from '../components/vocab/Rail';
 import SearchBox from '../components/vocab/SearchBox';
 import useLibrary from '../components/vocab/useLibrary';
 import { isFresh, running } from '../components/vocab/learnStores';
+import PlanDialog from '../components/vocab/PlanDialog';
+import { onDay } from '../components/vocab/plan';
+import useMenu from '../components/vocab/useMenu';
 import { usePrefs } from '../components/vocab/usePrefs';
 import { useStudio } from '../components/vocab/VocabularyStudio';
 import WordList from '../components/vocab/WordList';
@@ -26,12 +29,14 @@ function Today() {
   const [prefs] = usePrefs();
   const started = running.use();
   if (!overview) return null;
-  const { due, difficult, notAssessed } = overview;
+  const { due, difficult, notAssessed, plan } = overview;
+  const isPlanned = plan.studied < plan.planned;
   const day = isFresh(started.day) ? started.day : null;
   const start = (query) => navigate(`${HOME}/practice?${query}&start=1`);
   return (
     <div className="vs-today">
-      <button type="button" className="is-main" onClick={() => navigate(`${HOME}/today?start=1`)}><strong>{day ? 'Continue today’s session' : 'Start today’s session'}</strong><span>{day ? `${day.progress?.at ?? 0} of ${day.progress?.queue.length ?? day.questions.length} done` : `${prefs.minutes} minutes, chosen for you`}</span></button>
+      {isPlanned && <button type="button" className="is-main" onClick={() => navigate(`${HOME}/planner`)}><strong>Today’s words</strong><span>{plan.studied} of {plan.planned} studied</span></button>}
+      <button type="button" className={isPlanned ? '' : 'is-main'} onClick={() => navigate(`${HOME}/today?start=1`)}><strong>{day ? 'Continue today’s session' : 'Start today’s session'}</strong><span>{day ? `${day.progress?.at ?? 0} of ${day.progress?.queue.length ?? day.questions.length} done` : `${prefs.minutes} minutes, chosen for you`}</span></button>
       <button type="button" disabled={due === 0} onClick={() => start('mode=Review&size=20')}><strong>{due === 0 ? 'No reviews due' : `Review ${plural(due, 'word')}`}</strong><span>{due === 0 ? 'You’re up to date' : 'Before you forget them'}</span></button>
       {notAssessed > 0 && <button type="button" onClick={() => navigate(`${HOME}/sort`)}><strong>Quick sort</strong><span>{plural(notAssessed, 'word')} not assessed</span></button>}
       {difficult > 0 && <button type="button" onClick={() => start('mode=Difficult&size=10&activity=battle')}><strong>{plural(difficult, 'difficult word')}</strong><span>Take them on</span></button>}
@@ -39,18 +44,7 @@ function Today() {
   );
 }
 
-/** Closes a <details> menu when the learner clicks elsewhere. */
-function useMenu() {
-  const ref = useRef(null);
-  useEffect(() => {
-    const close = (e) => { if (!ref.current?.contains(e.target)) ref.current?.removeAttribute('open'); };
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, []);
-  return ref;
-}
-
-function SelectionBar({ count, total, onScreen, isWhole, collection, busy, onPickScreen, onPickAll, onClear, onApply, onCollect, onUncollect, onPractise, onListen }) {
+function SelectionBar({ count, total, onScreen, isWhole, collection, busy, onPickScreen, onPickAll, onClear, onApply, onPlan, planFor, onCollect, onUncollect, onPractise, onListen }) {
   const menu = useMenu();
   const pick = (run) => () => { menu.current.removeAttribute('open'); run(); };
   const none = count === 0 || busy;
@@ -63,11 +57,13 @@ function SelectionBar({ count, total, onScreen, isWhole, collection, busy, onPic
         {count > 0 && <button type="button" className="vs-btn is-plain" onClick={onClear}>Clear</button>}
       </div>
       <div className="vs-row">
+        {planFor && <button type="button" className="vs-btn is-primary" disabled={none} onClick={onPlan}>Plan for {planFor}</button>}
         <select aria-label="Mark selected words as" value="" disabled={none} onChange={(e) => onApply({ status: e.target.value }, STATUSES[e.target.value].toLowerCase())}>
           <option value="" disabled>Mark as…</option>
           {[...STATUS_ORDER, 'NotAssessed'].map((s) => <option key={s} value={s}>{STATUSES[s]}</option>)}
         </select>
-        <button type="button" className="vs-btn is-primary" disabled={none} onClick={() => onApply({ inMyWords: true }, 'in My Words')}>Add to My Words</button>
+        <button type="button" className={`vs-btn${planFor ? ' vs-wide' : ' is-primary'}`} disabled={none} onClick={() => onApply({ inMyWords: true }, 'in My Words')}>Add to My Words</button>
+        {!planFor && <button type="button" className="vs-btn" disabled={none} onClick={onPlan}>Plan</button>}
         <button type="button" className="vs-btn vs-wide" disabled={none} onClick={() => onApply({ inMyWords: false }, 'not in My Words')}>Remove from My Words</button>
         <details className="vs-menu is-up" ref={menu}>
           <summary className="vs-btn">More</summary>
@@ -120,10 +116,10 @@ export default function VocabularyWordsPage() {
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const [params, setParams] = useSearchParams();
-  const { overview, refresh, notify, say, change, undoLast, watchWords } = useStudio();
+  const { overview, refresh, notify, say, change, undoLast, watchWords, changePlan, planFor, setPlanFor } = useStudio();
   const [prefs] = usePrefs();
   const [railShown, setRailShown] = useState(false);
-  const [selection, setSelection] = useState(null); // a Set while choosing several words
+  const [selection, setSelection] = useState(() => (planFor ? new Set() : null)); // a Set while choosing several words
   const [dialog, setDialog] = useState(null);
   const [wholeResult, setWholeResult] = useState(null); // the filter whose every result is selected
   const [busy, setBusy] = useState(false);
@@ -211,7 +207,7 @@ export default function VocabularyWordsPage() {
       const move = { ArrowDown: next ?? (!id && itemAt(0)), ArrowUp: previous, ArrowRight: id && next, ArrowLeft: id && previous }[e.key];
       const run = move ? () => openWord(move.id)
         : e.key === '/' ? () => searchRef.current?.focus()
-        : e.key === 'Escape' && (id || selection) ? () => (id ? closeWord() : setSelection(null))
+        : e.key === 'Escape' && (id || selection) ? () => (id ? closeWord() : stopSelecting())
         : e.key === '?' ? () => setDialog('keys')
         : e.key.toLowerCase() === 'u' ? undoLast
         : word && STATUS_KEYS[e.key] ? () => setStatus(word, STATUS_KEYS[e.key])
@@ -225,7 +221,7 @@ export default function VocabularyWordsPage() {
   // ---- Whole results ----
   const picked = selection ? [...selection] : [];
   const isWhole = selection !== null && wholeResult === filterKey;
-  const stopSelecting = () => { setSelection(null); setWholeResult(null); };
+  const stopSelecting = () => { setSelection(null); setWholeResult(null); setPlanFor(null); };
   // Words chosen one by one can come from several searches. "All results" belongs to one, so another filter ends it.
   useEffect(() => { if (wholeResult !== null && wholeResult !== filterKey) { setSelection(new Set()); setWholeResult(null); } }, [wholeResult, filterKey]);
   const [visibleRows, setVisibleRows] = useState(0);
@@ -269,6 +265,14 @@ export default function VocabularyWordsPage() {
     : navigate(`${HOME}/practice?${filter}`));
   const collectResult = async () => {
     try { setDialog({ ids: await getLibraryIds(filter, MAX_COLLECTION), all: true }); } catch (err) { notify(messageOf(err, 'The words could not be loaded. Please try again.')); }
+  };
+  /** Picking for a day that was open in the planner ends there again. */
+  const plan = async () => {
+    if (!planFor) { setDialog({ plan: picked.map((wordId) => ({ id: wordId })) }); return; }
+    setBusy(true);
+    const done = await changePlan(picked.map((wordId) => ({ id: wordId, to: planFor })), (n) => `${plural(n, 'word')} planned for ${onDay(planFor, overview.plan.date)}`);
+    setBusy(false);
+    if (done !== null) navigate(`${HOME}/planner/${planFor}`);
   };
   const listen = () => navigate(`${HOME}/listen`, { state: { wordIds: picked.slice(0, MAX_PRACTICE) } });
 
@@ -328,7 +332,7 @@ export default function VocabularyWordsPage() {
         {selection && (
           <SelectionBar
             count={picked.length} total={total} onScreen={visibleRows} isWhole={isWhole} collection={collection} busy={busy}
-            onPickScreen={pickScreen} onPickAll={pickAll} onClear={() => { setSelection(new Set()); setWholeResult(null); }} onApply={apply}
+            onPickScreen={pickScreen} onPickAll={pickAll} onClear={() => { setSelection(new Set()); setWholeResult(null); }} onApply={apply} onPlan={plan} planFor={planFor && onDay(planFor, overview?.plan.date)}
             onCollect={() => setDialog({ ids: picked })} onUncollect={uncollect} onPractise={practise} onListen={listen}
           />
         )}
@@ -343,6 +347,7 @@ export default function VocabularyWordsPage() {
       )}
 
       {dialog?.ids && <CollectionDialog title={`Add ${plural(dialog.ids.length, 'word')}${dialog.all && total > dialog.ids.length ? ` (the first of ${total.toLocaleString('en')})` : ''}`} wordIds={dialog.ids} onClose={() => { setDialog(null); stopSelecting(); }} />}
+      {dialog?.plan && <PlanDialog words={dialog.plan} title={`Plan ${plural(dialog.plan.length, 'word')}`} onDone={stopSelecting} onClose={() => setDialog(null)} />}
       {dialog?.confirm && (
         <Dialog title="Change all of these?" onClose={() => setDialog(null)}>
           <div className="vs-form"><p>{dialog.confirm} You can undo it straight afterwards.</p><button type="button" className="vs-btn is-primary is-large" onClick={dialog.run}>Change {plural(picked.length, 'word')}</button></div>

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ErrorBox from '../ErrorBox';
-import { answerWord, studyWords } from '../../services/vocabularyStudioService';
+import { answerWord, markPlanStudied, studyWords } from '../../services/vocabularyStudioService';
 import { ACTIVITIES } from './exercises';
 import Highlight from './Highlight';
 import { IconButton } from './Icon';
 import useKeys from './useKeys';
 import { missedWords } from './learnStores';
-import { updateMissed } from './sessions';
+import { isLibraryId, updateMissed } from './sessions';
 import { usePrefs } from './usePrefs';
 import { useStudio } from './VocabularyStudio';
 import { messageOf, plain, plural, shortGeorgian, whenText } from './words';
@@ -267,7 +267,7 @@ function Verdict({ question, answer, onNext }) {
 export default function Player({ activity, name: title, seconds, questions, saved, onProgress, onFinish, onQuit }) {
   const { endless, untilRight, name } = ACTIVITIES[activity] ?? { name: title };
   const limit = endless ? SPRINT_SECONDS : seconds;
-  const { speech } = useStudio();
+  const { speech, refresh } = useStudio();
   const [queue, setQueue] = useState(() => saved?.queue.map((i) => questions[i]) ?? questions);
   const [at, setAt] = useState(saved?.at ?? 0);
   const [answer, setAnswer] = useState(null);
@@ -288,8 +288,11 @@ export default function Player({ activity, name: title, seconds, questions, save
     const ids = [...results];
     const result = { ...rest, right: new Set(ids.filter(([, ok]) => ok).map(([id]) => id)), missed: new Set(ids.filter(([, ok]) => !ok).map(([id]) => id)) };
     missedWords.set(updateMissed(missedWords.get(), result));
+    // Matching and choosing aren't sent one by one, but the day's list counts them as studied.
+    const studied = ids.map(([id]) => id).filter(isLibraryId);
+    if (studied.length) markPlanStudied(studied.slice(0, 200)).then(refresh).catch(() => {});
     onFinish(result);
-  }, [onFinish, speech]);
+  }, [onFinish, speech, refresh]);
 
   useEffect(() => {
     if (!limit) return undefined;

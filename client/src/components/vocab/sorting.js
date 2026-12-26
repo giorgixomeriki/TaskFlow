@@ -56,5 +56,6 @@ export function summary(session) {
   const last = decided(session);
   const counts = Object.fromEntries(Object.keys(DECISIONS).map((d) => [d, 0]));
   last.forEach((d) => { counts[d] += 1; });
-  return { counts, assessed: last.size, skipped: session.ids.slice(0, session.at).filter((id) => !last.has(id)), toLearn: [...last].filter(([, d]) => d === 'learn').map(([id]) => id) };
+  const ids = (...wanted) => [...last].filter(([, d]) => wanted.includes(d)).map(([id]) => id);
+  return { counts, assessed: last.size, skipped: session.ids.slice(0, session.at).filter((id) => !last.has(id)), toLearn: ids('learn'), toPlan: ids('learn', 'difficult', 'unknown') };
 }

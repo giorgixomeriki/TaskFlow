@@ -3,9 +3,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { Dialog } from '../components/vocab/Dialogs';
 import { IconButton } from '../components/vocab/Icon';
+import PlanDialog from '../components/vocab/PlanDialog';
 import { useStudio } from '../components/vocab/VocabularyStudio';
 import { messageOf, plural } from '../components/vocab/words';
-import { browseLibrary, createCollection, deleteCollection, orderCollections, renameCollection } from '../services/vocabularyStudioService';
+import { browseLibrary, createCollection, deleteCollection, getLibraryIds, orderCollections, renameCollection } from '../services/vocabularyStudioService';
 
 const HOME = '/english/vocabulary';
 
@@ -62,6 +63,10 @@ export default function VocabularyCollectionsPage() {
   };
   const practise = (c, query) => navigate(`${HOME}/practice?collection=${c.id}&${query}&start=1`);
 
+  const plan = async (c) => {
+    try { setDialog({ plan: (await getLibraryIds(new URLSearchParams({ collection: c.id }))).map((id) => ({ id })), name: c.name }); } catch (err) { notify(messageOf(err, 'The words could not be loaded. Please try again.')); }
+  };
+
   const tile = (c, index) => (
     <article key={c.id} className="vs-card vs-tile">
       <div className="vs-row">
@@ -74,6 +79,7 @@ export default function VocabularyCollectionsPage() {
       <p className="vs-muted">{[plural(c.words, 'word'), `${c.studying} in My Words`, c.due > 0 && `${c.due} due`, c.assessed > 0 && c.assessed < c.words && `${c.assessed} assessed`, c.mastered > 0 && `${c.mastered} mastered`].filter(Boolean).join(' · ')}</p>
       <div className="vs-row">
         <button type="button" className="vs-btn is-primary" disabled={c.words === 0} onClick={() => navigate(`${HOME}/today?collection=${c.id}`)}>Study</button>
+        <button type="button" className="vs-btn" disabled={c.words === 0} onClick={() => plan(c)}>Plan</button>
         {c.difficult > 0 && c.kind === 'Custom' && <button type="button" className="vs-btn" onClick={() => practise(c, 'mode=Difficult&size=10&activity=battle')}>{c.difficult} difficult</button>}
         {c.assessed < c.words && <button type="button" className="vs-btn" onClick={() => navigate(`${HOME}/sort?collection=${c.id}`)}>Quick sort</button>}
         <button type="button" className="vs-btn is-plain" onClick={() => navigate(`${HOME}?collection=${c.id}`)}>Open</button>
@@ -105,6 +111,7 @@ export default function VocabularyCollectionsPage() {
         </section>
       </div>
       {dialog?.create !== undefined && <NameDialog title="New collection" name={dialog.create} onClose={() => setDialog(null)} onSave={async (name) => { await createCollection(name); await refresh(); }} />}
+      {dialog?.plan && <PlanDialog words={dialog.plan} title={`Plan ${plural(dialog.plan.length, 'word')} from ${dialog.name}`} onClose={() => setDialog(null)} />}
       {dialog?.edit && (
         <NameDialog title="Rename collection" name={dialog.edit.name} onClose={() => setDialog(null)} onSave={async (name) => { await renameCollection(dialog.edit.id, name); await refresh(); }} />
       )}

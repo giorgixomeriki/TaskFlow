@@ -51,7 +51,7 @@ export function buildDay(set, roles, minutes) {
 }
 
 /** @returns {string[]} roles for words the learner picked themselves */
-export const rolesOf = (words) => words.map((w) => (w.item.progress?.reviewCount ? (w.item.isDue ? 'Review' : 'Refresh') : 'New'));
+export const rolesOf = (words) => words.map((w) => (!w.item.progress?.reviewCount ? 'New' : w.item.isDue ? 'Review' : w.item.isDifficult ? 'Difficult' : 'Refresh'));
 
 const MARATHON = [['type'], ['meaning'], ['sentence', 'letters'], ['spell'], ['gap'], ['definition'], ['phrase', 'collocation', 'phrasal', 'synonym', 'antonym'], ['word'], ['context']];
 

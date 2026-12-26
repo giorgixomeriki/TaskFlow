@@ -156,7 +156,7 @@
 .vs-statuses button.is-on { border-color: var(--primary); background: var(--vs-tint); font-weight: 600; }
 .vs-choice .vs-dot { width: 14px; height: 14px; }
 .vs-choice .vs-dot + span { flex: 1; min-width: 0; }
-.vs-check { display: inline-flex; align-items: center; gap: 9px; font-size: 0.88rem; color: var(--text-secondary); }
+.vs-check, .vs-form .vs-check { display: inline-flex; flex-direction: row; align-items: center; gap: 9px; font-size: 0.88rem; color: var(--text-secondary); }
 .vs-check input { width: 18px; height: 18px; accent-color: #2563eb; flex-shrink: 0; }
 .vs-under { text-decoration: underline; }
 
@@ -256,6 +256,49 @@ a.vs-option:hover { border-color: var(--primary); }
 .vs-settings > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .vs-settings > div > span:first-child { min-width: 118px; font-size: 0.9rem; color: var(--text-secondary); }
 
+/* Planner */
+.vs-plan-bar { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 896px; margin: 0 auto; padding: 16px 18px 4px; }
+.vs-plan-bar ~ .vs-page { padding-top: 12px; }
+.vs-segments { display: flex; border: 1px solid var(--border-hover); border-radius: var(--radius-md); overflow: hidden; }
+.vs-segments button { min-height: 34px; padding: 5px 13px; font-size: 0.86rem; }
+.vs-segments button.is-on { background: var(--vs-tint); font-weight: 650; }
+.vs-plan { gap: 18px; }
+.vs-plan-note { padding: 12px 16px; border-color: var(--vs-warn); }
+.vs-figures { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.vs-figures > div { display: flex; flex-direction: column; }
+.vs-figures dd { font-size: 1.6rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.vs-figures dt { font-size: 0.82rem; color: var(--text-secondary); }
+.vs-plan-list { list-style: none; border-top: 1px solid var(--border); margin-top: 6px; }
+.vs-plan-row { display: flex; align-items: center; gap: 10px; min-height: 52px; border-bottom: 1px solid var(--border); }
+.vs-plan-row > a { padding: 7px 0; }
+.vs-plan-row > a b, .vs-plan-row > a .vs-ka { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-plan-row > a:hover b { text-decoration: underline; }
+.vs-plan-row .vs-icon { margin: 0 -5px; }
+.vs.hides-ka .vs-plan-row:hover .vs-ka { filter: none; }
+.vs-plan-row .vs-pick { margin: 0 -8px; }
+.vs-done { width: 20px; height: 20px; flex-shrink: 0; display: grid; place-items: center; border: 1.5px solid var(--border-active); border-radius: 50%; }
+.vs-done.is-on { border-color: var(--vs-good); color: var(--vs-good); }
+.vs-done svg { width: 13px; height: 13px; }
+.vs-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 8px; }
+.vs-days .vs-btn { min-height: 46px; }
+.vs-week { display: flex; flex-direction: column; gap: 8px; }
+.vs-week button { display: flex; align-items: center; gap: 14px; padding: 12px 16px; min-height: 68px; text-align: left; }
+.vs-week button:hover, .vs-month button:hover { border-color: var(--border-active); }
+.vs-week button > span:first-child { width: 92px; flex-shrink: 0; }
+.vs-week small { display: block; color: var(--primary-light); font-size: 0.8rem; }
+.vs-week .vs-grow > span { display: block; }
+.vs-week .vs-bar { margin: 6px 0 4px; }
+.vs-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs .is-today { border-color: var(--primary); }
+.vs-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.vs-month > span { text-align: center; }
+.vs-month button { display: flex; flex-direction: column; justify-content: space-between; min-height: 76px; padding: 6px 8px; text-align: left; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.vs-month button > span:first-child { font-size: 0.8rem; color: var(--text-secondary); }
+.vs-month button.is-today > span:first-child { color: var(--primary-light); font-weight: 700; }
+.vs-month button strong { font-size: 1.2rem; line-height: 1.2; }
+.vs-month button.is-other { background: transparent; opacity: 0.55; }
+.vs-month .vs-bar { height: 4px; }
+
 /* Progress */
 .vs-stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .vs-stage strong { display: block; font-size: 1.6rem; font-weight: 700; }
@@ -323,6 +366,14 @@ a.vs-stage:hover { border-color: var(--primary); }
   .vs-bulk select { width: auto; max-width: 112px; }
   .vs-sort-nav { flex-wrap: nowrap; gap: 4px; white-space: nowrap; }
   .vs-sort-nav .vs-btn { padding: 6px; }
+  .vs-plan-bar { padding: 12px 12px 2px; }
+  .vs-segments button { min-height: 44px; padding: 5px 10px; }
+  .vs-plan-bar .vs-row { gap: 6px; }
+  .vs-plan-bar h1 { flex: 1 0 100%; }
+  .vs-plan-bar .vs-segments { margin-right: auto; }
+  .vs-plan-row { gap: 8px; }
+  .vs-month { gap: 4px; }
+  .vs-month button { min-height: 62px; padding: 4px 5px; }
   .vs-menu > div { position: fixed; right: 12px; top: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .vs * { transition: none !important; animation: none !important; } }

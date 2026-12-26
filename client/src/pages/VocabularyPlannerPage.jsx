@@ -1,0 +1,322 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import LoadError from '../components/LoadError';
+import LoadingSpinner from '../components/LoadingSpinner';
+import Icon, { IconButton } from '../components/vocab/Icon';
+import { isFresh, running } from '../components/vocab/learnStores';
+import PlanDialog from '../components/vocab/PlanDialog';
+import { addDays, addMonths, dayName, isDate, longDay, monthName, monthOf, nearName, onDay, sessionOf, shortDay, weekName, weekOf } from '../components/vocab/plan';
+import useMenu from '../components/vocab/useMenu';
+import { useStudio } from '../components/vocab/VocabularyStudio';
+import { messageOf, plural, shortGeorgian } from '../components/vocab/words';
+import { choosePlanWords, getPlanDay, getPlanRange, savePlanSettings } from '../services/vocabularyStudioService';
+
+const HOME = '/english/vocabulary';
+const PLANNER = `${HOME}/planner`;
+const VIEWS = { day: 'Day', week: 'Week', month: 'Month' };
+const NEW_PER_DAY = [5, 10, 15, 20, 25, 30];
+const LOAD_ERROR = 'The plan could not be loaded. The server may still be waking up.';
+const SHOWN_REVIEWS = 10;
+const MAX_PRACTICE = 50;
+
+/** Loads again whenever the plan or a word in it changes, and keeps showing the old answer meanwhile. */
+function useFresh(key, load) {
+  const { watchWords } = useStudio();
+  const [state, setState] = useState({ key: null, data: null, failed: false });
+  const wanted = useRef(null);
+  const reload = useCallback(async () => {
+    const ticket = {};
+    wanted.current = ticket;
+    try {
+      const data = await load();
+      if (wanted.current === ticket) setState({ key, data, failed: false });
+    } catch { if (wanted.current === ticket) setState((old) => ({ ...old, failed: true })); }
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { reload(); return () => { wanted.current = null; }; }, [reload]);
+  useEffect(() => watchWords(({ isPlan, settled }) => { if (isPlan || settled) reload(); }), [watchWords, reload]);
+  const patch = useCallback((change) => setState((old) => ({ ...old, data: change(old.data) })), []);
+  return { data: state.key === key ? state.data : null, failed: state.failed, reload, patch };
+}
+
+function Settings({ settings, onSaved }) {
+  const { notify, prepare, refresh } = useStudio();
+  const menu = useMenu();
+  const latest = useRef(settings);
+  const [shown, setShown] = useState(settings);
+  useEffect(() => { latest.current = settings; setShown(settings); }, [settings]);
+  const save = async (change) => {
+    latest.current = { ...latest.current, ...change }; // two quick changes must not undo each other
+    setShown(latest.current);
+    try { await savePlanSettings(latest.current); await prepare(); refresh(); onSaved(); } catch (err) { notify(messageOf(err, 'That wasn’t saved. Please try again.')); }
+  };
+  return (
+    <details className="vs-menu" ref={menu}>
+      <summary className="vs-btn" aria-label="Planner settings"><Icon name="settings" /></summary>
+      <div>
+        <label>New words a day<select value={shown.newPerDay} onChange={(e) => save({ newPerDay: Number(e.target.value) })}>{NEW_PER_DAY.map((n) => <option key={n}>{n}</option>)}</select></label>
+        <label>Choose words for me every day<input type="checkbox" checked={shown.chooseDaily} onChange={(e) => save({ chooseDaily: e.target.checked })} /></label>
+        <label>Move unfinished words to the next day with room<input type="checkbox" checked={shown.moveUnfinished} onChange={(e) => save({ moveUnfinished: e.target.checked })} /></label>
+      </div>
+    </details>
+  );
+}
+
+const Bar = ({ counts }) => <span className="vs-bar" aria-hidden="true"><i style={{ width: `${counts.planned ? (100 * counts.studied) / counts.planned : 0}%` }} /></span>;
+
+function Row({ word, date, today, actions, selection, onPick }) {
+  const { item, isStudied, isRecalled, isRetained, movedTo } = word;
+  const tag = movedTo ? `Moved to ${onDay(movedTo, today)}` : isRetained ? 'Retained' : isRecalled ? 'Recalled' : isStudied ? 'Studied' : date < today ? 'Not studied' : '';
+  const canChange = !movedTo && (date >= today || !isStudied);
+  return (
+    <li className="vs-plan-row">
+      {selection
+        ? <label className="vs-pick"><input type="checkbox" checked={selection.has(item.id)} disabled={!canChange} onChange={() => onPick(item.id)} aria-label={`Select ${item.displayWord}`} /></label>
+        : <span className={`vs-done${isStudied ? ' is-on' : ''}`}>{isStudied && <Icon name="check" />}</span>}
+      <Link to={`${HOME}/${item.id}`} className="vs-grow"><b lang="en">{item.displayWord}</b><span className="vs-ka" lang="ka">{shortGeorgian(item.georgian)}</span></Link>
+      {tag && <span className="vs-muted">{tag}</span>}
+      {canChange && !selection && <IconButton icon="calendar" label={`Move ${item.displayWord} to another day`} onClick={() => actions.move([word])} />}
+      {canChange && !selection && date >= today && <IconButton icon="close" label={`Take ${item.displayWord} off this day`} onClick={() => actions.remove([word])} />}
+    </li>
+  );
+}
+
+const Section = ({ title, count, children, aside }) => (
+  <section>
+    <div className="vs-row vs-plan-head"><h2 className="vs-h2">{title}</h2><span className="vs-muted vs-grow">{count}</span>{aside}</div>
+    {children}
+  </section>
+);
+
+function Reviews({ day, onPractise }) {
+  const { today, counts: { date }, reviews } = day;
+  const [all, setAll] = useState(false);
+  const isPast = date < today;
+  const waiting = reviews.filter((r) => r.wasCorrect === null).length;
+  if (!reviews.length) return null;
+  return (
+    <Section title={isPast ? 'Also reviewed' : 'Scheduled reviews'} count={isPast || date > today ? reviews.length : waiting ? `${waiting} due` : 'All done'}
+      aside={<button type="button" className="vs-btn is-plain" onClick={() => onPractise(reviews.map((r) => r.item.id))}>Practise</button>}>
+      {!isPast && <p className="vs-muted">These come from your review schedule by themselves.</p>}
+      <ul className="vs-plan-list">
+        {(all ? reviews : reviews.slice(0, SHOWN_REVIEWS)).map(({ item, wasCorrect }) => (
+          <li key={item.id} className="vs-plan-row">
+            <span className={`vs-done${wasCorrect !== null ? ' is-on' : ''}`}>{wasCorrect !== null && <Icon name="check" />}</span>
+            <Link to={`${HOME}/${item.id}`} className="vs-grow"><b lang="en">{item.displayWord}</b><span className="vs-ka" lang="ka">{shortGeorgian(item.georgian)}</span></Link>
+            {wasCorrect !== null && <span className="vs-muted">{wasCorrect ? 'Remembered' : 'Missed'}</span>}
+          </li>
+        ))}
+      </ul>
+      {!all && reviews.length > SHOWN_REVIEWS && <button type="button" className="vs-btn is-plain" onClick={() => setAll(true)}>Show all {reviews.length}</button>}
+    </Section>
+  );
+}
+
+const KINDS = { New: 'New words', Difficult: 'Difficult words', Review: 'Words to repeat' };
+
+function Day({ date, day, patch }) {
+  const navigate = useNavigate();
+  const { changePlan, setPlanFor } = useStudio();
+  const [selection, setSelection] = useState(null);
+  const [moving, setMoving] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const { today, counts, words, reviews, settings, unfinished } = day;
+  const isPast = date < today;
+  const isFuture = date > today;
+  const newWords = words.filter((w) => w.kind === 'New').length;
+  const session = sessionOf(day);
+  const started = running.use().day;
+  const kept = isFresh(started) && started.planDate === date ? started : null;
+
+  const practise = (wordIds) => navigate(`${HOME}/practice?mode=Selected`, { state: { wordIds: wordIds.slice(0, MAX_PRACTICE) } });
+  const start = () => navigate(`${HOME}/today?start=1`, kept ? undefined : { state: { wordIds: session.wordIds, planDate: date } });
+  const actions = {
+    move: (list) => setMoving(list),
+    remove: (list) => {
+      const gone = new Set(list.map((w) => w.item.id));
+      patch((d) => ({ ...d, words: d.words.filter((w) => !gone.has(w.item.id)) }));
+      setSelection(null);
+      changePlan([...gone].map((id) => ({ id, from: date })), () => (list.length === 1 ? `${list[0].item.displayWord} is off this day` : `${plural(list.length, 'word')} taken off this day`));
+    },
+  };
+  const choose = async () => { setBusy(true); await changePlan(() => choosePlanWords(date), (n) => `${plural(n, 'word')} chosen`, 'No more words to choose for this day'); setBusy(false); };
+  const pickMyself = () => { setPlanFor(date); navigate(HOME); };
+  const bring = (list) => changePlan(list.map(({ id, from }) => ({ id, from, to: today })), (n) => `${plural(n, 'word')} moved to today`);
+
+  const changeable = words.filter((w) => !w.movedTo && (!isPast || !w.isStudied));
+  const picked = selection ? changeable.filter((w) => selection.has(w.item.id)) : [];
+  const pick = (id) => setSelection((old) => { const next = new Set(old); if (!next.delete(id)) next.add(id); return next; });
+  const isEmpty = words.length === 0;
+  const chooseButton = (isMain) => <button type="button" className={`vs-btn${isMain ? ' is-primary is-large' : ''}`} disabled={busy} onClick={choose}>Choose {isMain ? `${settings.newPerDay} words ` : ''}for me</button>;
+  const addButton = (isMain) => <button type="button" className={`vs-btn${isMain ? ' is-large' : ''}`} onClick={pickMyself}><Icon name="plus" />{isMain ? 'Pick words myself' : 'Add words'}</button>;
+  const startLabel = kept ? `Continue at question ${(kept.progress?.at ?? 0) + 1} of ${kept.progress?.queue.length ?? kept.questions.length}`
+    : session.left ? `${counts.studied ? 'Continue' : 'Start learning'}: ${[plural(session.left, 'word'), session.due && plural(session.due, 'review')].filter(Boolean).join(', ')}`
+    : session.due ? `Review ${plural(session.due, 'word')}` : 'Study this day’s words again';
+
+  return (
+    <>
+      <div className="vs-page">
+        <div className="vs-stack vs-plan">
+          {unfinished.length > 0 && (
+            <div className="vs-card vs-row vs-plan-note"><p className="vs-grow">{plural(unfinished.length, 'word')} from earlier days {unfinished.length === 1 ? 'wasn’t' : 'weren’t'} studied.</p><button type="button" className="vs-btn" onClick={() => bring(unfinished)}>Move to today</button></div>
+          )}
+          {!isEmpty && (
+            <div className="vs-card vs-stack">
+              <dl className="vs-figures">
+                {[['Planned', counts.planned], ['Studied', counts.studied], ['Recalled', counts.recalled], ['Retained', counts.retained]].map(([name, n]) => <div key={name}><dd>{n}</dd><dt>{name}</dt></div>)}
+              </dl>
+              <div className="vs-bar" role="progressbar" aria-label="Words studied" aria-valuemin={0} aria-valuemax={counts.planned} aria-valuenow={counts.studied}><i style={{ width: `${(100 * counts.studied) / counts.planned}%` }} /></div>
+            </div>
+          )}
+          {(!isEmpty || reviews.length > 0) && (
+            <div className="vs-row">
+              {isFuture
+                ? changeable.length > 0 && <button type="button" className="vs-btn is-large" onClick={() => bring(changeable.map((w) => ({ id: w.item.id, from: date })))}>Study these today instead</button>
+                : <button type="button" className="vs-btn is-primary is-large" onClick={start}>{!kept && <Icon name="play" />}{startLabel}</button>}
+              {!isFuture && !isEmpty && <button type="button" className="vs-btn is-large" onClick={() => practise(words.map((w) => w.item.id))}>Games and cards</button>}
+              {!isFuture && !isEmpty && <button type="button" className="vs-btn is-large" onClick={() => navigate(`${HOME}/listen`, { state: { wordIds: words.map((w) => w.item.id).slice(0, MAX_PRACTICE) } })}><Icon name="sound" />Listen</button>}
+            </div>
+          )}
+          {isEmpty && (
+            <div className="vs-card vs-stack">
+              <p>{isPast ? 'No words were planned for this day.' : `No words planned for ${onDay(date, today)} yet.`}</p>
+              {!isPast && <div className="vs-row">{chooseButton(true)}{addButton(true)}</div>}
+              {!isPast && <p className="vs-muted">Your own unlearned words come first, with a few difficult ones.</p>}
+            </div>
+          )}
+          {Object.entries(KINDS).map(([kind, title]) => {
+            const list = words.filter((w) => w.kind === kind);
+            return list.length > 0 && (
+              <Section key={kind} title={title} count={kind === 'New' && !isPast ? `${list.length} of ${settings.newPerDay}` : list.length}
+                aside={selection === null && <button type="button" className="vs-btn is-plain" onClick={() => practise(list.map((w) => w.item.id))}>Practise</button>}>
+                <ul className="vs-plan-list">{list.map((w) => <Row key={w.item.id} word={w} date={date} today={today} actions={actions} selection={selection} onPick={pick} />)}</ul>
+              </Section>
+            );
+          })}
+          {!isEmpty && (
+            <div className="vs-row">
+              {!isPast && addButton(false)}
+              {!isPast && newWords < settings.newPerDay && chooseButton(false)}
+              {changeable.length > 1 && <button type="button" className={`vs-btn${selection ? ' is-on' : ' is-plain'}`} onClick={() => setSelection(selection ? null : new Set())}>{selection ? 'Stop selecting' : 'Select several'}</button>}
+            </div>
+          )}
+          <Reviews day={day} onPractise={practise} />
+          {!isEmpty && <p className="vs-muted">Recalled: typed from memory without a hint that day. Retained: typed from memory after three weeks or more. Finishing a day doesn’t mark its words as mastered.</p>}
+        </div>
+      </div>
+      {selection && (
+        <div className="vs-bulk">
+          <div className="vs-row">
+            <strong role="status">{plural(picked.length, 'word')} selected</strong>
+            {picked.length < changeable.length && <button type="button" className="vs-btn is-plain" onClick={() => setSelection(new Set(changeable.map((w) => w.item.id)))}>Select all {changeable.length}</button>}
+          </div>
+          <div className="vs-row">
+            <button type="button" className="vs-btn is-primary" disabled={!picked.length} onClick={() => actions.move(picked)}>Move</button>
+            {!isPast && <button type="button" className="vs-btn" disabled={!picked.length} onClick={() => actions.remove(picked)}>Take off</button>}
+            <button type="button" className="vs-btn" disabled={!picked.length} onClick={() => practise(picked.map((w) => w.item.id))}>Practise</button>
+          </div>
+        </div>
+      )}
+      {moving && <PlanDialog words={moving.map((w) => ({ id: w.item.id, from: date }))} title={`Move ${moving.length === 1 ? `“${moving[0].item.displayWord}”` : plural(moving.length, 'word')}`} onDone={() => setSelection(null)} onClose={() => setMoving(null)} />}
+    </>
+  );
+}
+
+const describe = (d) => [d.planned > 0 && `${plural(d.planned, 'word')} planned, ${d.studied} studied`, d.reviews > 0 && plural(d.reviews, 'review')].filter(Boolean).join(', ') || 'Nothing planned';
+
+function Week({ range, onOpen }) {
+  const { today, days } = range;
+  return (
+    <div className="vs-week">
+      {days.map((d) => (
+        <button key={d.date} type="button" className={`vs-card${d.date === today ? ' is-today' : ''}`} onClick={() => onOpen(d.date)}>
+          <span><strong>{shortDay(d.date)}</strong>{nearName(d.date, today) && <small>{nearName(d.date, today)}</small>}</span>
+          <span className="vs-grow">
+            <span className="vs-ellipsis" lang="en">{d.firstWords.join(', ')}{d.planned > d.firstWords.length && ` and ${d.planned - d.firstWords.length} more`}</span>
+            {d.planned > 0 && <Bar counts={d} />}
+            <span className="vs-muted">{describe(d)}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Month({ range, date, onOpen }) {
+  const days = new Map(range.days.map((d) => [d.date, d]));
+  return (
+    <>
+      <div className="vs-month">
+        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <span key={d} className="vs-muted">{d}</span>)}
+        {monthOf(date).flat().map((d) => {
+          const counts = days.get(d);
+          const isIn = d.slice(0, 7) === date.slice(0, 7);
+          return (
+            <button key={d} type="button" className={`${d === range.today ? 'is-today' : ''}${isIn ? '' : ' is-other'}`} aria-label={`${longDay(d)}: ${describe(counts)}`} onClick={() => onOpen(d)}>
+              <span>{Number(d.slice(8))}</span>
+              {counts.planned > 0 && <strong>{counts.planned}</strong>}
+              {counts.planned > 0 && <Bar counts={counts} />}
+            </button>
+          );
+        })}
+      </div>
+      <p className="vs-muted">The large number is how many words are planned. The bar fills as you study them.</p>
+    </>
+  );
+}
+
+function Overview({ view, date, onOpen }) {
+  const days = view === 'week' ? weekOf(date) : monthOf(date).flat();
+  const { data, failed, reload } = useFresh(`${days[0]} ${days.at(-1)}`, () => getPlanRange(days[0], days.at(-1)));
+  return (
+    <div className="vs-page">
+      <div className="vs-stack">
+        {data ? (view === 'week' ? <Week range={data} onOpen={onOpen} /> : <Month range={data} date={date} onOpen={onOpen} />) : failed ? <LoadError message={LOAD_ERROR} onRetry={reload} /> : <LoadingSpinner />}
+      </div>
+    </div>
+  );
+}
+
+function DayView({ date, onSettings }) {
+  const { data, failed, reload, patch } = useFresh(date, () => getPlanDay(date));
+  useEffect(() => { if (data) onSettings(data.settings, reload); }, [data, reload, onSettings]);
+  if (!data) return <div className="vs-page">{failed ? <LoadError message={LOAD_ERROR} onRetry={reload} /> : <LoadingSpinner />}</div>;
+  return <Day date={date} day={data} patch={patch} />;
+}
+
+/** Which words to study on which day. The lists are plans only: status, collections and reviews live elsewhere. */
+export default function VocabularyPlannerPage() {
+  const navigate = useNavigate();
+  const { date: asked } = useParams();
+  const [params] = useSearchParams();
+  const { overview, isOffline, refresh } = useStudio();
+  const [settings, setSettings] = useState(null);
+  const onSettings = useCallback((value, reload) => setSettings({ value, reload }), []);
+  const view = VIEWS[params.get('view')] ? params.get('view') : 'day';
+  const today = overview?.plan.date;
+  const date = isDate(asked) ? asked : today;
+
+  const open = (to, nextView = view) => navigate(`${PLANNER}${to === today ? '' : `/${to}`}${nextView === 'day' ? '' : `?view=${nextView}`}`);
+  if (!today) return <div className="vs-page">{isOffline ? <LoadError message={LOAD_ERROR} onRetry={refresh} /> : <LoadingSpinner />}</div>;
+
+  const step = (by) => (view === 'day' ? addDays(date, by) : view === 'week' ? addDays(date, 7 * by) : addMonths(date, by));
+  const title = view === 'day' ? longDay(date) : view === 'week' ? weekName(weekOf(date)) : monthName(date);
+  return (
+    <>
+      <div className="vs-plan-bar">
+        <div className="vs-row">
+          <h1 className="vs-title vs-grow">{title}</h1>
+          <div className="vs-segments" role="group" aria-label="View">{Object.entries(VIEWS).map(([v, name]) => <button key={v} type="button" className={view === v ? 'is-on' : ''} aria-pressed={view === v} onClick={() => open(date, v)}>{name}</button>)}</div>
+          {settings && <Settings settings={settings.value} onSaved={() => { settings.reload(); refresh(); }} />}
+        </div>
+        <nav className="vs-row" aria-label="Choose a day">
+          <IconButton icon="previous" label={`Previous ${view}`} onClick={() => open(step(-1))} />
+          {view === 'day'
+            ? [-1, 0, 1].map((n) => addDays(today, n)).map((d) => <button key={d} type="button" className={`vs-chip${d === date ? ' is-on' : ''}`} aria-pressed={d === date} onClick={() => open(d)}>{dayName(d, today)}</button>)
+            : <button type="button" className="vs-chip" onClick={() => open(today)}>Today</button>}
+          <IconButton icon="next" label={`Next ${view}`} onClick={() => open(step(1))} />
+        </nav>
+      </div>
+      {view === 'day' ? <DayView key={date} date={date} onSettings={onSettings} /> : <Overview view={view} date={date} onOpen={(d) => open(d, 'day')} />}
+    </>
+  );
+}

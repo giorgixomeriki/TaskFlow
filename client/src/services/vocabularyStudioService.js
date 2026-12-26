@@ -74,6 +74,17 @@ export const getComparisons = () => data(englishApi.get('/vocabulary/comparisons
 export const getWordStories = () => data(englishApi.get('/vocabulary/word-stories'));
 export const answerWord = (id, answer) => data(englishApi.post(`/vocabulary/library/${id}/answers`, answer));
 
+/** Words the API plans, moves or takes off at once. */
+export const MAX_PLANNED = 1000;
+export const getPlanDay = (date) => data(englishApi.get(`/vocabulary/planner/${date ?? 'today'}`));
+export const getPlanRange = (from, to) => data(englishApi.get('/vocabulary/planner', { params: { from, to } }));
+/** @param {{id: string, from?: string, to?: string}[]} changes no `from`: add, no `to`: take off, both: move. The answer's `undo`, sent the same way, takes it back. */
+export const changePlan = (changes) => data(englishApi.put('/vocabulary/planner/words', { changes }));
+export const choosePlanWords = (date) => data(englishApi.post(`/vocabulary/planner/${date}/choose`));
+export const preparePlan = () => data(englishApi.post('/vocabulary/planner/prepare'));
+export const savePlanSettings = (settings) => englishApi.put('/vocabulary/planner/settings', settings);
+export const markPlanStudied = (wordIds) => englishApi.post('/vocabulary/planner/studied', { wordIds });
+
 export const createCollection = (name, wordIds = []) => data(englishApi.post('/vocabulary/collections', { name, wordIds }));
 export const renameCollection = (id, name) => englishApi.put(`/vocabulary/collections/${id}`, { name });
 export const deleteCollection = (id) => englishApi.delete(`/vocabulary/collections/${id}`);

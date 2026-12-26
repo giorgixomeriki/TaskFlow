@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import LoadError from '../components/LoadError';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { bests, isFresh, keepRunning, missedWords, running } from '../components/vocab/learnStores';
 import Player, { Results } from '../components/vocab/Player';
 import { buildDay, buildMarathon, pack, rolesOf, unpack, updateBest } from '../components/vocab/sessions';
+import { onDay } from '../components/vocab/plan';
 import { usePrefs } from '../components/vocab/usePrefs';
 import { useStudio } from '../components/vocab/VocabularyStudio';
 import { FIELDS, FLAGS, LEVELS, STAGE_NAMES, STATES, STATUSES, TYPES, messageOf, plural, topicName } from '../components/vocab/words';
@@ -15,7 +16,7 @@ const MINUTES = [10, 15, 30, 45, 60];
 const NEW_PER_DAY = [5, 10, 15, 20, 30];
 const LENGTHS = [10, 25, 50, 100];
 const SECONDS_EACH = 15;
-const MOST_CHOSEN = 20;
+const MOST_CHOSEN = 50;
 const SOURCES = { mine: ['My Words', { flags: ['InMyWords'] }], difficult: ['Difficult words', { flags: ['Difficult'] }], all: ['The whole library', {}] };
 const LOAD_ERROR = 'The session could not be prepared. The server may still be waking up.';
 
@@ -130,10 +131,10 @@ export default function VocabularySessionPage({ kind }) {
   const navigate = useNavigate();
   const { state } = useLocation();
   const [params] = useSearchParams();
-  const { refresh } = useStudio();
+  const { overview, refresh } = useStudio();
   const [prefs] = usePrefs();
   const filterKey = filterParams(params).toString();
-  const wordIds = state?.wordIds;
+  const { wordIds, planDate } = state ?? {}; // planDate: the words are one day's list in the planner
   const wantsStart = params.get('start') === '1';
   const [session, setSession] = useState(null);
   const [result, setResult] = useState(null);
@@ -144,19 +145,26 @@ export default function VocabularySessionPage({ kind }) {
   const PAGE = `${HOME}/${kind === 'day' ? 'today' : 'marathon'}`;
 
   const resume = useCallback(() => { const s = running.get()[kind]; setResult(null); setSession({ ...unpack(s), id: s.startedAt }); }, [kind]);
+  // Someone who left while the words were loading must not be pulled back.
+  const isHere = useRef(false);
+  const isStarting = useRef(false);
+  useEffect(() => { isHere.current = true; return () => { isHere.current = false; }; }, []);
   const start = useCallback(async (choice = {}) => {
+    if (isStarting.current) return;
+    isStarting.current = true;
     setBusy(true);
     setError('');
     try {
       const made = await (kind === 'day' ? createDay({ prefs, filterKey, wordIds, ...choice }) : createMarathon(choice));
+      if (!isHere.current) return;
       if (!made) { setError(kind === 'day' ? 'There is nothing to study with these settings.' : 'There are no words for this yet. Choose others.'); return; }
-      const next = { ...made, startedAt: Date.now() };
+      const next = { ...made, startedAt: Date.now(), ...(planDate && { planDate }) };
       keepRunning(kind, pack(next));
       setResult(null);
       setSession({ ...next, id: next.startedAt });
       navigate(`${PAGE}?start=1`, { replace: true, state: null }); // a reload continues instead of starting over
-    } catch (err) { setError(messageOf(err, LOAD_ERROR)); } finally { setBusy(false); }
-  }, [kind, prefs, filterKey, wordIds, navigate, PAGE]);
+    } catch (err) { setError(messageOf(err, LOAD_ERROR)); } finally { isStarting.current = false; setBusy(false); }
+  }, [kind, prefs, filterKey, wordIds, planDate, navigate, PAGE]);
 
   const isOwnChoice = !!wordIds || !!filterKey;
   useEffect(() => {
@@ -167,17 +175,19 @@ export default function VocabularySessionPage({ kind }) {
   const onProgress = useCallback((progress) => { const s = running.get()[kind]; if (s) keepRunning(kind, { ...s, progress }); }, [kind]);
   const onFinish = useCallback((r) => { keepRunning(kind, null); setResult(kind === 'marathon' ? { ...r, score: scoreMarathon(r, session) } : r); refresh(); }, [kind, session, refresh]);
   const words = useMemo(() => [...new Map(session?.questions.flatMap((q) => q.words ?? [q.word]).filter((w) => !w.item.id.startsWith('text:')).map((w) => [w.item.id, w]) ?? []).values()], [session]);
-  const leave = () => { setSession(null); setResult(null); navigate(PAGE, { replace: true }); };
+  const day = session?.planDate;
+  const leave = () => { setSession(null); setResult(null); navigate(day ? `${HOME}/planner/${day}` : PAGE, { replace: true }); };
+  const name = kind === 'marathon' ? 'Marathon' : day ? `Words for ${onDay(day, overview?.plan.date ?? day)}` : 'Today’s session';
 
   if (session && result) {
     return (
-      <Results activity={kind} result={result} words={words} againLabel={kind === 'day' ? 'Another session' : 'Another marathon'} setupLabel="Back to the words" onAgain={leave} onSetup={() => navigate(HOME)}
+      <Results activity={kind} result={result} words={words} againLabel={day ? 'Back to the day' : kind === 'day' ? 'Another session' : 'Another marathon'} setupLabel="Back to the words" onAgain={leave} onSetup={() => navigate(HOME)}
         onOpenWord={(id) => navigate(`${HOME}/${id}`)} onMissed={(ids) => navigate(`${HOME}/practice?mode=Selected&activity=battle&start=1`, { state: { wordIds: ids.slice(0, 50) } })}>
         {kind === 'marathon' ? <MarathonScore score={result.score} length={session.length} /> : session.about && <p>{session.about}.</p>}
       </Results>
     );
   }
-  if (session) return <Player key={session.id} name={kind === 'day' ? 'Today’s session' : 'Marathon'} questions={session.questions} saved={session.progress} seconds={session.seconds} onProgress={onProgress} onFinish={onFinish} onQuit={leave} />;
+  if (session) return <Player key={session.id} name={name} questions={session.questions} saved={session.progress} seconds={session.seconds} onProgress={onProgress} onFinish={onFinish} onQuit={leave} />;
   if (wantsStart && !error && (busy || kind === 'day')) return <div className="vs-page"><LoadingSpinner /></div>;
   return (
     <div className="vs-page">

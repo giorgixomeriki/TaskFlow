@@ -5,6 +5,7 @@ import LoadingSpinner from '../components/LoadingSpinner';
 import Highlight from '../components/vocab/Highlight';
 import Icon, { IconButton } from '../components/vocab/Icon';
 import { StatusIcon } from '../components/vocab/Status';
+import PlanDialog from '../components/vocab/PlanDialog';
 import { DECISIONS, currentId, decide, decided, leaveOut, move, newSession, summary, undo } from '../components/vocab/sorting';
 import { useSaveState } from '../components/vocab/SaveState';
 import { setSession, useSortSession } from '../components/vocab/sortStore';
@@ -137,7 +138,8 @@ const FIRST = 10; // new words in one go; more are hard to keep
 
 function Finished({ session, onMore, onSkipped }) {
   const navigate = useNavigate();
-  const { counts, assessed, skipped, toLearn } = summary(session);
+  const { counts, assessed, skipped, toLearn, toPlan } = summary(session);
+  const [isPlanning, setIsPlanning] = useState(false);
   return (
     <div className="vs-page">
       <div className="vs-stack">
@@ -150,10 +152,12 @@ function Finished({ session, onMore, onSkipped }) {
         {skipped.length > 0 && <p className="vs-muted">{plural(skipped.length, 'word')} skipped.</p>}
         <div className="vs-row">
           {toLearn.length > 0 && <button type="button" className="vs-btn is-primary is-large" onClick={() => navigate(`${HOME}/today?start=1`, { state: { wordIds: toLearn.slice(0, FIRST) } })}>Start learning {toLearn.length > FIRST ? `the first ${FIRST}` : plural(toLearn.length, 'word')}</button>}
+          {toPlan.length > 0 && <button type="button" className="vs-btn is-large" onClick={() => setIsPlanning(true)}>Plan {plural(toPlan.length, 'word')}</button>}
           <button type="button" className={`vs-btn is-large${toLearn.length ? '' : ' is-primary'}`} onClick={onMore}>Sort more words</button>
           {skipped.length > 0 && <button type="button" className="vs-btn is-large" onClick={() => onSkipped(skipped)}>Go through the skipped ones</button>}
         </div>
         {toLearn.length > FIRST && <p className="vs-muted">The other {toLearn.length - FIRST} are in My Words and come first among the new words of your next sessions.</p>}
+        {isPlanning && <PlanDialog words={toPlan.map((id) => ({ id }))} title={`Plan ${plural(toPlan.length, 'word')} to learn`} onClose={() => setIsPlanning(false)} />}
       </div>
     </div>
   );
@@ -165,6 +169,7 @@ function Sorter({ session, onClose }) {
   const [prefs, setPrefs] = usePrefs();
   const [items, setItems] = useState(() => new Map());
   const [error, setError] = useState('');
+  const [planned, setPlanned] = useState(null); // the word whose day is being chosen
   const [shown, setShown] = useState({ id: null, georgian: false, meaning: false });
   const loading = useRef(new Set());
   const id = currentId(session);
@@ -250,6 +255,7 @@ function Sorter({ session, onClose }) {
                 <button type="button" className={`vs-btn${visible.georgian ? ' is-on' : ''}`} aria-pressed={visible.georgian} onClick={() => show({ georgian: !visible.georgian })}>Translation</button>
                 <button type="button" className={`vs-btn${visible.meaning ? ' is-on' : ''}`} aria-pressed={visible.meaning} onClick={() => show({ meaning: !visible.meaning })}>Definition</button>
                 <button type="button" className="vs-btn" onClick={() => say(word.displayWord)}><Icon name="sound" />Listen</button>
+                <button type="button" className="vs-btn" onClick={() => setPlanned(word)}><Icon name="calendar" />Plan</button>
               </div>
             </>
           ) : <LoadingSpinner />}
@@ -267,6 +273,7 @@ function Sorter({ session, onClose }) {
         <label className="vs-check"><input type="checkbox" checked={prefs.sortGeorgian} onChange={(e) => setPrefs({ sortGeorgian: e.target.checked })} />Show Georgian</label>
         <button type="button" className="vs-btn is-plain" onClick={() => go(1)}>{answer ? 'Next' : 'Skip for now'}<Icon name="next" /></button>
       </div>
+      {planned && <PlanDialog words={[{ id: planned.id }]} title={`Plan “${planned.displayWord}”`} onClose={() => setPlanned(null)} />}
       <p className="vs-muted vs-wide" style={{ textAlign: 'center' }}>Space shows the meaning, P says the word, ← → move, U undoes.</p>
     </div>
   );

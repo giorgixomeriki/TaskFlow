@@ -19,7 +19,7 @@ const sql = (query) => execFileSync('psql', ['-h', 'localhost', '-d', DB, '-Atc'
 const problems = [];
 const check = (ok, what) => { console.log(`${ok ? '  ok  ' : ' FAIL '} ${what}`); if (!ok) problems.push(what); };
 
-sql('delete from vocabulary_assessments; delete from vocabulary_review_attempts; delete from vocabulary_collections; delete from user_vocabularies; delete from vocabulary_words where owner_user_id is not null;');
+sql('delete from vocabulary_plan_entries; delete from vocabulary_plan_settings; delete from vocabulary_assessments; delete from vocabulary_review_attempts; delete from vocabulary_collections; delete from user_vocabularies; delete from vocabulary_words where owner_user_id is not null;');
 
 const browser = await openBrowser({ base: BASE, sizes: SIZES, shots: process.env.SHOTS });
 const { send, evaluate, waitFor, button, click, type, press, open, resize, shot, consoleErrors, currentSize } = browser;

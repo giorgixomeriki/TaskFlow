@@ -5,6 +5,7 @@ import { getLibraryWord, removeOwnWord, saveNote } from '../../services/vocabula
 import { CollectionDialog, OwnWordDialog } from './Dialogs';
 import Highlight from './Highlight';
 import { IconButton } from './Icon';
+import PlanDialog from './PlanDialog';
 import { StatusButtons } from './Status';
 import wordChanges from './wordChanges';
 import { usePrefs } from './usePrefs';
@@ -215,6 +216,7 @@ export default function WordPanel({ id, listed, position, total, search, onPrevi
           <section>
             <div className="vs-row">
               <button type="button" className="vs-btn" onClick={() => setDialog('collections')}>Collections{full.collectionIds.length > 0 ? ` (${full.collectionIds.length})` : ''}</button>
+              {related.length > 0 && <button type="button" className="vs-btn" onClick={() => practise([word.id, ...new Set(related.map((r) => r.otherWordId))])}>Practise with related words</button>}
               {isMine && <button type="button" className="vs-btn is-plain" onClick={() => actions.setPaused(word, word.state !== 'Paused')}>{word.state === 'Paused' ? 'Resume reviews' : 'Pause reviews'}</button>}
               {word.isOwn && <button type="button" className="vs-btn is-plain" onClick={() => setDialog('edit')}>Change</button>}
               {word.isOwn && <button type="button" className="vs-btn is-plain is-danger" onClick={() => setDialog('remove')}>Delete</button>}
@@ -236,8 +238,9 @@ export default function WordPanel({ id, listed, position, total, search, onPrevi
       <div className="vs-panel-actions">
         <button type="button" className={`vs-btn${isMine ? '' : ' is-primary'}`} onClick={() => actions.toggleMine(word)}>{isMine ? 'Remove from My Words' : 'Add to My Words'}</button>
         <button type="button" className={`vs-btn${isMine ? ' is-primary' : ''}`} onClick={() => practise([word.id])}>Practise</button>
-        {related.length > 0 && <button type="button" className="vs-btn" onClick={() => practise([word.id, ...new Set(related.map((r) => r.otherWordId))])}>With related words</button>}
+        <button type="button" className="vs-btn" onClick={() => setDialog('plan')}>Plan</button>
       </div>
+      {dialog === 'plan' && <PlanDialog words={[{ id: word.id }]} title={`Plan “${word.displayWord}”`} onClose={() => setDialog(null)} />}
       {dialog === 'collections' && <CollectionDialog title={`Collections with “${word.displayWord}”`} wordIds={[word.id]} memberOf={full.collectionIds} onClose={() => setDialog(null)} onChanged={load} />}
       {dialog === 'edit' && <OwnWordDialog word={{ ...word, exampleText: examples[0]?.englishText }} onClose={() => setDialog(null)} onOpen={(w) => { setDialog(null); onOpenWord(w.id); }} onSaved={() => { setDialog(null); notify('Word saved'); load(); onListChanged(); }} />}
     </aside>

@@ -2,12 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import EnglishConnectGate from '../EnglishConnectGate';
 import useSpeech from '../../hooks/useSpeech';
-import { getStudio } from '../../services/vocabularyStudioService';
+import { changePlan as saveChanges, getStudio, preparePlan } from '../../services/vocabularyStudioService';
 import { reverse } from './outbox';
 import SaveState from './SaveState';
 import { usePrefs } from './usePrefs';
 import wordChanges from './wordChanges';
-import { messageOf } from './words';
+import { messageOf, plural } from './words';
 import './studio.css';
 
 const StudioContext = createContext(null);
@@ -22,6 +22,7 @@ function Studio() {
   const { pathname } = useLocation();
   const ref = useRef(null);
   const [overview, setOverview] = useState(null);
+  const [isOffline, setIsOffline] = useState(false);
   const [toast, setToast] = useState(null);
   const speech = useSpeech();
 
@@ -33,8 +34,8 @@ function Studio() {
     return () => window.removeEventListener('resize', fit);
   }, []);
 
-  const refresh = useCallback(() => getStudio().then(setOverview).catch(() => {}), []); // extra information: the lists work without it
-  useEffect(() => { refresh(); }, [refresh, /\/(practice|sort|today|marathon)/.test(pathname)]);
+  const refresh = useCallback(() => getStudio().then((o) => { setOverview(o); setIsOffline(false); }).catch(() => setIsOffline(true)), []); // extra information: the lists work without it
+  useEffect(() => { refresh(); }, [refresh, /\/(practice|sort|today|marathon|planner)/.test(pathname)]);
 
   /** @param {{label: string, run: () => void}} [action] */
   const notify = useCallback((message, action) => setToast({ message, action }), []);
@@ -87,16 +88,51 @@ function Studio() {
   }, [notify, tell]);
   const undoLast = useCallback(() => { if (lastUndo.current) { setToast(null); lastUndo.current(); } }, []);
 
-  const say = useCallback((text, rate) => speech.speak(text, { rate: rate ?? prefs.rate, accent: prefs.accent }), [speech.speak, prefs.rate, prefs.accent]);
-  const value = useMemo(() => ({ overview, refresh, notify, say, speech, change, undoLast, watchWords }), [overview, refresh, notify, say, speech.speaking, change, undoLast, watchWords]);
+  // ---- The planner ----
+  const [planFor, setPlanFor] = useState(null); // the day that words are being picked for in the list
+  /**
+   * @param {{id: string, from?: string, to?: string}[] | (() => Promise<{changed: number, undo: object[]}>)} changes or a call that makes them on the server
+   * @param {(changed: number) => string} message
+   * @returns {Promise<number|null>} how many words changed; null if it failed
+   */
+  const changePlan = useCallback(async (changes, message, nothing = 'Those words are already planned for that day') => {
+    const run = async (work) => { const result = await work(); tell({ isPlan: true }); refresh(); return result; };
+    try {
+      const { changed, undo } = await run(typeof changes === 'function' ? changes : () => saveChanges(changes));
+      const takeBack = async () => {
+        lastUndo.current = null;
+        try { await run(() => saveChanges(undo)); notify('Undone'); } catch (err) { notify(messageOf(err, 'That couldn’t be undone. Please try again.')); }
+      };
+      if (changed) { lastUndo.current = takeBack; notify(message(changed), { label: 'Undo', run: takeBack }); } else notify(nothing);
+      return changed;
+    } catch (err) { tell({ isPlan: true }); notify(messageOf(err, 'The plan wasn’t saved. Please try again.')); return null; }
+  }, [notify, refresh, tell]);
 
-  const inWords = !/\/vocabulary\/(sort|practice|today|marathon|listen|explore|collections|progress)/.test(pathname);
+  /** What the learner wants done once a day by itself. The server does it at most once. */
+  const prepare = useCallback(async () => {
+    try {
+      const { moved, chosen } = await preparePlan();
+      if (!moved && !chosen) return;
+      notify([moved && `${plural(moved, 'unfinished word')} moved on`, chosen && `${plural(chosen, 'word')} chosen for today`].filter(Boolean).join(', '));
+      tell({ isPlan: true });
+      refresh();
+    } catch { /* the planner works without it, and the next visit tries again */ }
+  }, [notify, refresh, tell]);
+  const today = overview?.plan.date;
+  useEffect(() => { if (today) prepare(); }, [today, prepare]);
+
+  const say = useCallback((text, rate) => speech.speak(text, { rate: rate ?? prefs.rate, accent: prefs.accent }), [speech.speak, prefs.rate, prefs.accent]);
+  const value = useMemo(() => ({ overview, isOffline, refresh, notify, say, speech, change, undoLast, watchWords, changePlan, planFor, setPlanFor, prepare }), [overview, isOffline, refresh, notify, say, speech.speaking, change, undoLast, watchWords, changePlan, planFor, prepare]);
+
+  const inWords = !/\/vocabulary\/(planner|sort|practice|today|marathon|listen|explore|collections|progress)/.test(pathname);
+  useEffect(() => { if (!inWords) setPlanFor(null); }, [inWords]);
   return (
     <StudioContext.Provider value={value}>
       <div ref={ref} className={`vs${prefs.hideGeorgian ? ' hides-ka' : ''}`} data-theme={prefs.theme}>
         <header className="vs-head">
           <nav className="vs-tabs" aria-label="Vocabulary">
             <NavLink to="/english/vocabulary" className={`vs-tab${inWords ? ' is-active' : ''}`}>Words</NavLink>
+            <NavLink to="/english/vocabulary/planner" className={({ isActive }) => `vs-tab${isActive ? ' is-active' : ''}`}>Planner</NavLink>
             <NavLink to="/english/vocabulary/sort" className={({ isActive }) => `vs-tab${isActive ? ' is-active' : ''}`}>Quick sort</NavLink>
             <NavLink to="/english/vocabulary/practice" className={`vs-tab${/\/vocabulary\/(practice|today|marathon)/.test(pathname) ? ' is-active' : ''}`}>Practice</NavLink>
             <NavLink to="/english/vocabulary/explore" className={`vs-tab${/\/vocabulary\/(explore|listen)/.test(pathname) ? ' is-active' : ''}`}>Explore</NavLink>
