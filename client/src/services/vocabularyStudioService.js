@@ -85,6 +85,11 @@ export const preparePlan = () => data(englishApi.post('/vocabulary/planner/prepa
 export const savePlanSettings = (settings) => englishApi.put('/vocabulary/planner/settings', settings);
 export const markPlanStudied = (wordIds) => englishApi.post('/vocabulary/planner/studied', { wordIds });
 
+/** One day with everything its exercises need, to keep on the device. */
+export const getOfflineDay = (date) => data(englishApi.get(`/vocabulary/planner/${date}/offline`));
+/** Safe to send again: each record counts once. */
+export const sendOfflineRecords = (body) => data(englishApi.post('/vocabulary/planner/sync', body));
+
 export const createCollection = (name, wordIds = []) => data(englishApi.post('/vocabulary/collections', { name, wordIds }));
 export const renameCollection = (id, name) => englishApi.put(`/vocabulary/collections/${id}`, { name });
 export const deleteCollection = (id) => englishApi.delete(`/vocabulary/collections/${id}`);

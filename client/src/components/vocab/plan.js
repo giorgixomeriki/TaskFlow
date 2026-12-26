@@ -20,7 +20,7 @@ export function addMonths(date, n) {
   return iso(d);
 }
 
-export const longDay = (date) => text(date, { weekday: 'long', day: 'numeric', month: 'long' });
+export const longDay = (date, withYear) => text(date, { weekday: 'long', day: 'numeric', month: 'long', ...(withYear && { year: 'numeric' }) });
 /** Browsers differ about the comma. */
 export const shortDay = (date) => text(date, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 export const monthName = (date) => text(date, { month: 'long', year: 'numeric' });

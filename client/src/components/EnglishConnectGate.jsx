@@ -1,4 +1,5 @@
 import { useEnglishAuth } from '../context/EnglishAuthContext';
+import OfflineHint from '../offline/OfflineHint';
 import LoadingSpinner from './LoadingSpinner';
 
 /**
@@ -11,7 +12,7 @@ export default function EnglishConnectGate({ children }) {
   const { status, unavailableReason, retry } = useEnglishAuth();
 
   if (status === 'checking') {
-    return <LoadingSpinner fullScreen />;
+    return <><LoadingSpinner fullScreen /><OfflineHint /></>;
   }
 
   if (status === 'unavailable') {
@@ -40,6 +41,7 @@ export default function EnglishConnectGate({ children }) {
           <button type="button" className="btn-gradient" onClick={retry} style={{ marginTop: 4 }}>
             Try again
           </button>
+          <OfflineHint isInline />
         </div>
       </div>
     );

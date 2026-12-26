@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Login           from './pages/Login';
 import Register        from './pages/Register';
 import Dashboard       from './pages/Dashboard';
@@ -55,12 +55,23 @@ import EnglishLayout           from './components/EnglishLayout';
 import LearnSessionPage        from './pages/LearnSessionPage';
 import MistakesPage            from './pages/MistakesPage';
 import StoriesPage             from './pages/StoriesPage';
+import OfflinePage             from './pages/OfflinePage';
+import OfflineHint             from './offline/OfflineHint';
+import { getAccount }          from './offline/offline';
 
 export default function App() {
-  const { isLoading } = useAuth();
+  const { isLoading, isAuthenticated, isUnreachable } = useAuth();
+  const { pathname } = useLocation();
 
+  // Needs neither the server nor a login, so it doesn't wait for them.
+  if (/^\/offline(\/|$)/.test(pathname)) {
+    return <Routes><Route path="/offline/:date?" element={<OfflinePage />} /></Routes>;
+  }
   if (isLoading) {
-    return <LoadingSpinner fullScreen />;
+    return <><LoadingSpinner fullScreen /><OfflineHint /></>;
+  }
+  if (!isAuthenticated && isUnreachable && getAccount()) {
+    return <Navigate to="/offline" replace />;
   }
 
   return (

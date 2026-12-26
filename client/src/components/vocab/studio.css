@@ -299,6 +299,25 @@ a.vs-option:hover { border-color: var(--primary); }
 .vs-month button.is-other { background: transparent; opacity: 0.55; }
 .vs-month .vs-bar { height: 4px; }
 
+/* Offline downloads: a page of its own, outside the app's frame */
+.vs.is-offline-app { height: 100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+.vs-offline-bar { display: flex; flex-direction: column; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--border); }
+.vs-offline-bar > .vs-row { width: 100%; max-width: 860px; margin: 0 auto; }
+.vs-sync { font-size: 0.86rem; }
+.vs-sync svg { width: 15px; height: 15px; margin-right: 4px; vertical-align: -2px; color: var(--vs-good); }
+.vs-warn { color: var(--vs-warn); }
+.vs-badge { padding: 2px 9px; border: 1px solid currentColor; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+.vs-badge.is-good { color: var(--vs-good); } .vs-badge.is-warn { color: var(--vs-warn); }
+.vs-plan-row > a > .vs-muted { display: block; }
+.vs-plan-row > a.vs-btn { padding: 6px 14px; }
+.vs-card.vs-row > .vs-grow { flex-basis: 220px; }
+.vs-plan-row > .vs-good svg { width: 18px; height: 18px; display: block; }
+.vs-plan-row .vs-check { min-height: 48px; color: var(--text); }
+.vs-word summary { padding: 9px 0; list-style: none; }
+.vs-word summary::-webkit-details-marker { display: none; }
+.vs-word summary > * { display: block; }
+.vs-word p { padding-bottom: 8px; font-size: 0.92rem; }
+
 /* Progress */
 .vs-stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .vs-stage strong { display: block; font-size: 1.6rem; font-weight: 700; }

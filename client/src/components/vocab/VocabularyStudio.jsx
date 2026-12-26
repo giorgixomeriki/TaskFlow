@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import EnglishConnectGate from '../EnglishConnectGate';
 import useSpeech from '../../hooks/useSpeech';
 import { changePlan as saveChanges, getStudio, preparePlan } from '../../services/vocabularyStudioService';
+import offline from '../../offline/offline';
 import { reverse } from './outbox';
 import SaveState from './SaveState';
 import { usePrefs } from './usePrefs';
@@ -10,7 +11,8 @@ import wordChanges from './wordChanges';
 import { messageOf, plural } from './words';
 import './studio.css';
 
-const StudioContext = createContext(null);
+/** The downloads page provides its own, so that exercises work the same without a connection. */
+export const StudioContext = createContext(null);
 export const useStudio = () => useContext(StudioContext);
 
 const TOAST_MS = 5000;
@@ -111,6 +113,7 @@ function Studio() {
   /** What the learner wants done once a day by itself. The server does it at most once. */
   const prepare = useCallback(async () => {
     try {
+      await offline.flush(); // words studied without a connection aren't unfinished
       const { moved, chosen } = await preparePlan();
       if (!moved && !chosen) return;
       notify([moved && `${plural(moved, 'unfinished word')} moved on`, chosen && `${plural(chosen, 'word')} chosen for today`].filter(Boolean).join(', '));
@@ -118,6 +121,7 @@ function Studio() {
       refresh();
     } catch { /* the planner works without it, and the next visit tries again */ }
   }, [notify, refresh, tell]);
+  useEffect(() => offline.onSent(() => { tell({ isPlan: true }); refresh(); }), [tell, refresh]);
   const today = overview?.plan.date;
   useEffect(() => { if (today) prepare(); }, [today, prepare]);
 

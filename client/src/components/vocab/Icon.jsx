@@ -14,6 +14,7 @@ const PATHS = {
   undo: 'M8 5 3.5 9.5 8 14M4 9.5h10a5.5 5.5 0 0 1 0 11h-3',
   play: 'M7 4.5v15l12-7.5-12-7.5Z',
   calendar: 'M4 6h16v14H4V6Zm0 4.5h16M8.5 3.5v4M15.5 3.5v4',
+  download: 'M12 4v11m-5-4.5 5 5 5-5M5 20h14',
   folder: 'M3 6h6l2 2.5h10V19H3V6Z',
   edit: 'M4 20l1-4L16.5 4.5l3 3L8 19l-4 1Z',
   up: 'm6 15 6-6 6 6',

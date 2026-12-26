@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { openBrowser } from './browser.mjs';
 
-const BASE = 'http://localhost:5193';
+const BASE = `http://localhost:${process.env.PORT ?? 5193}`;
 const DB = 'english_coach_vocab';
 export const SIZES = { desktop: [1440, 900, false], laptop: [1100, 760, false], phone: [375, 740, true] };
 export const HOME = '/english/vocabulary';

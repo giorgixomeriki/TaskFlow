@@ -9,6 +9,7 @@ import { addDays, addMonths, dayName, isDate, longDay, monthName, monthOf, nearN
 import useMenu from '../components/vocab/useMenu';
 import { useStudio } from '../components/vocab/VocabularyStudio';
 import { messageOf, plural, shortGeorgian } from '../components/vocab/words';
+import DayDownloads, { DownloadsLink } from '../offline/DayDownloads';
 import { choosePlanWords, getPlanDay, getPlanRange, savePlanSettings } from '../services/vocabularyStudioService';
 
 const HOME = '/english/vocabulary';
@@ -176,6 +177,7 @@ function Day({ date, day, patch }) {
               {!isFuture && !isEmpty && <button type="button" className="vs-btn is-large" onClick={() => navigate(`${HOME}/listen`, { state: { wordIds: words.map((w) => w.item.id).slice(0, MAX_PRACTICE) } })}><Icon name="sound" />Listen</button>}
             </div>
           )}
+          {(!isEmpty || reviews.length > 0) && <DayDownloads day={day} />}
           {isEmpty && (
             <div className="vs-card vs-stack">
               <p>{isPast ? 'No words were planned for this day.' : `No words planned for ${onDay(date, today)} yet.`}</p>
@@ -306,6 +308,7 @@ export default function VocabularyPlannerPage() {
         <div className="vs-row">
           <h1 className="vs-title vs-grow">{title}</h1>
           <div className="vs-segments" role="group" aria-label="View">{Object.entries(VIEWS).map(([v, name]) => <button key={v} type="button" className={view === v ? 'is-on' : ''} aria-pressed={view === v} onClick={() => open(date, v)}>{name}</button>)}</div>
+          <DownloadsLink />
           {settings && <Settings settings={settings.value} onSaved={() => { settings.reload(); refresh(); }} />}
         </div>
         <nav className="vs-row" aria-label="Choose a day">

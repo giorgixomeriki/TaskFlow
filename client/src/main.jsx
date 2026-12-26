@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { EnglishAuthProvider } from './context/EnglishAuthContext.jsx';
+import OfflineSync from './offline/OfflineSync.jsx';
 import './index.css';
 
 // Both free-tier APIs sleep when idle. Wake them together as soon as the app
@@ -19,6 +20,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <AuthProvider>
         <EnglishAuthProvider>
           <App />
+          <OfflineSync />
         </EnglishAuthProvider>
       </AuthProvider>
     </BrowserRouter>

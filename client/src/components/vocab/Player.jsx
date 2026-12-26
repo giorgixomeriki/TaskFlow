@@ -267,7 +267,7 @@ function Verdict({ question, answer, onNext }) {
 export default function Player({ activity, name: title, seconds, questions, saved, onProgress, onFinish, onQuit }) {
   const { endless, untilRight, name } = ACTIVITIES[activity] ?? { name: title };
   const limit = endless ? SPRINT_SECONDS : seconds;
-  const { speech, refresh } = useStudio();
+  const { speech, refresh, sendAnswer = answerWord, markStudied = markPlanStudied } = useStudio();
   const [queue, setQueue] = useState(() => saved?.queue.map((i) => questions[i]) ?? questions);
   const [at, setAt] = useState(saved?.at ?? 0);
   const [answer, setAnswer] = useState(null);
@@ -290,9 +290,9 @@ export default function Player({ activity, name: title, seconds, questions, save
     missedWords.set(updateMissed(missedWords.get(), result));
     // Matching and choosing aren't sent one by one, but the day's list counts them as studied.
     const studied = ids.map(([id]) => id).filter(isLibraryId);
-    if (studied.length) markPlanStudied(studied.slice(0, 200)).then(refresh).catch(() => {});
+    if (studied.length) markStudied(studied.slice(0, 200)).then(refresh).catch(() => {});
     onFinish(result);
-  }, [onFinish, speech, refresh]);
+  }, [onFinish, speech, refresh, markStudied]);
 
   useEffect(() => {
     if (!limit) return undefined;
@@ -353,7 +353,7 @@ export default function Player({ activity, name: title, seconds, questions, save
   const submit = async (body) => {
     setError('');
     try {
-      return await answerWord(question.word.item.id, { exercise: question.recall, response: null, rating: null, hintUsed: false, ...body, responseTimeMilliseconds: Date.now() - startedAt.current });
+      return await sendAnswer(question.word.item.id, { exercise: question.recall, response: null, rating: null, hintUsed: false, ...body, responseTimeMilliseconds: Date.now() - startedAt.current });
     } catch (err) { setError(messageOf(err, 'Your answer wasn’t saved. Check the connection and try again.')); return null; }
   };
 
@@ -386,7 +386,7 @@ export default function Player({ activity, name: title, seconds, questions, save
 }
 
 /** What came out of it, and what to do next. */
-export function Results({ activity, isCheck, result, words, againLabel = 'Next words', setupLabel = 'Change activity', children, onAgain, onMissed, onSetup, onOpenWord }) {
+export function Results({ activity, isCheck, isOffline, result, words, againLabel = 'Next words', setupLabel = 'Change activity', children, onAgain, onMissed, onSetup, onOpenWord }) {
   const { notify, refresh, change } = useStudio();
   const [relearning, setRelearning] = useState(false);
   const [added, setAdded] = useState(false);
@@ -406,18 +406,18 @@ export function Results({ activity, isCheck, result, words, againLabel = 'Next w
       <div className="vs-stack">
         <h1 className="vs-title">{activity === 'sprint' ? `${result.correct} right in a minute` : result.answered === 0 ? 'Done' : missed.length === 0 ? 'All right the first time' : `${result.right.size} of ${result.right.size + result.missed.size} words right the first time`}</h1>
         {best !== null && <p className="vs-muted">{result.correct > best ? 'Your best so far.' : `Your best is ${best}.`}</p>}
-        <p className="vs-muted">{result.scheduled > 0 ? `${result.scheduled} ${result.scheduled === 1 ? 'word has' : 'words have'} a new review date.` : (ACTIVITIES[activity]?.recall ?? true) ? 'None of these words were due, so their review dates stay the same.' : 'This activity doesn’t change review dates.'}</p>
+        <p className="vs-muted">{isOffline ? 'Your answers are kept on this device. Review dates change once they have been sent.' : result.scheduled > 0 ? `${result.scheduled} ${result.scheduled === 1 ? 'word has' : 'words have'} a new review date.` : (ACTIVITIES[activity]?.recall ?? true) ? 'None of these words were due, so their review dates stay the same.' : 'This activity doesn’t change review dates.'}</p>
         {children}
         {missed.length > 0 && (
           <section className="vs-card">
             <h2 className="vs-h2">To look at again</h2>
-            <table className="vs-table"><tbody>{missed.map(({ item }) => <tr key={item.id}><td><button type="button" className="vs-link" lang="en" onClick={() => onOpenWord(item.id)}>{item.displayWord}</button></td><td lang="ka">{shortGeorgian(item.georgian)}</td></tr>)}</tbody></table>
+            <table className="vs-table"><tbody>{missed.map(({ item }) => <tr key={item.id}><td lang="en">{onOpenWord ? <button type="button" className="vs-link" onClick={() => onOpenWord(item.id)}>{item.displayWord}</button> : <b>{item.displayWord}</b>}</td><td lang="ka">{shortGeorgian(item.georgian)}</td></tr>)}</tbody></table>
           </section>
         )}
         <div className="vs-row">
           {missed.length > 0 && <button type="button" className="vs-btn is-primary is-large" onClick={() => onMissed(missed.map((w) => w.item.id))}>Practise these again</button>}
           {isCheck && missed.length > 0 && !relearning && <button type="button" className="vs-btn is-large" onClick={() => { setRelearning(true); change(missed.map((w) => w.item), { status: 'Learning', inMyWords: true }, `${plural(missed.length, 'word')} to learn again`); }}>Learn {missed.length === 1 ? 'it' : `these ${missed.length}`} again</button>}
-          {!isCheck && fresh.length > 0 && !added && !['learn', 'day'].includes(activity) && fresh.length <= 100 && <button type="button" className="vs-btn is-large" onClick={add}>Add {fresh.length} new to My Words</button>}
+          {!isCheck && !isOffline && fresh.length > 0 && !added && !['learn', 'day'].includes(activity) && fresh.length <= 100 && <button type="button" className="vs-btn is-large" onClick={add}>Add {fresh.length} new to My Words</button>}
           <button type="button" className={`vs-btn is-large${missed.length ? '' : ' is-primary'}`} onClick={onAgain}>{againLabel}</button>
           <button type="button" className="vs-btn is-plain is-large" onClick={onSetup}>{setupLabel}</button>
         </div>

@@ -26,7 +26,8 @@ api.interceptors.response.use(
       localStorage.removeItem(TOKEN_KEY);
       // Only redirect if not already on auth pages
       if (!window.location.pathname.startsWith('/login') &&
-          !window.location.pathname.startsWith('/register')) {
+          !window.location.pathname.startsWith('/register') &&
+          !window.location.pathname.startsWith('/offline')) { // downloaded words can be studied signed out
         window.location.href = '/login';
       }
     }
