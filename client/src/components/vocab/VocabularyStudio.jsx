@@ -97,8 +97,13 @@ function Studio() {
    * @param {(changed: number) => string} message
    * @returns {Promise<number|null>} how many words changed; null if it failed
    */
+  const planQueue = useRef(Promise.resolve()); // one after another: choosing words while an undo is being saved would see a full day
   const changePlan = useCallback(async (changes, message, nothing = 'Those words are already planned for that day') => {
-    const run = async (work) => { const result = await work(); tell({ isPlan: true }); refresh(); return result; };
+    const run = (work) => {
+      const result = planQueue.current.then(work);
+      planQueue.current = result.catch(() => {});
+      return result.then((r) => { tell({ isPlan: true }); refresh(); return r; });
+    };
     try {
       const { changed, undo } = await run(typeof changes === 'function' ? changes : () => saveChanges(changes));
       const takeBack = async () => {

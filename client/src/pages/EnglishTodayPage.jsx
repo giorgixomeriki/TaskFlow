@@ -184,6 +184,7 @@ function Home() {
       </section>
 
       <div className="en-stats">
+        <Link to="/english/vocabulary/planner"><strong>Words</strong> planned for today</Link>
         <Link to="/english/review"><strong>{home.dueWords}</strong> {home.dueWords === 1 ? 'word' : 'words'} due for review</Link>
         <Link to="/english/mistakes"><strong>{home.openMistakes}</strong> open {home.openMistakes === 1 ? 'mistake' : 'mistakes'}, {home.dueMistakes} due today</Link>
         <Link to="/english/progress"><strong>{home.streakDays}</strong> {home.streakDays === 1 ? 'day' : 'days'} in a row</Link>

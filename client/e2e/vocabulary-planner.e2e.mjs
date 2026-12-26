@@ -77,7 +77,7 @@ await run(async () => {
     await open(`${HOME}/collections`);
     await waitFor("document.querySelector('.vs-tile')?.innerText.includes('Trip')");
     await click('Plan');
-    await says('Spread out, 10 words a day');
+    await says('Words already planned are counted');
     await shot('spread');
     const start = addDays(today, 3);
     await dialogDay(start);
@@ -100,9 +100,10 @@ await run(async () => {
     await ready();
     await click('Start learning: 4 words');
     await waitFor("!!document.querySelector('.vs-play')", 'the session');
-    const session = await kept('day');
-    check(session.planDate === today && session.words.length === 4, "practice has exactly the day's four words");
-    await play({ kind: 'day', upTo: 10 });
+    const kind = `plan:${today}`;
+    const session = await kept(kind);
+    check(session.step === 'cards' && session.words.length === 4, "the lesson has exactly the day's four words");
+    await play({ kind, upTo: 6 });
     await click('Stop practising');
     await ready();
     const half = await text('.vs-figures');
@@ -112,10 +113,15 @@ await run(async () => {
     await open(PLANNER);
     await ready();
     const left = 4 - count(`vocabulary_plan_entries where date = '${today}' and studied_at is not null`);
-    check(left === 0 ? (await page()).includes('Study this day’s words again') : (await page()).includes(`Continue: ${left} word`), `on another device the rest is offered (${left} left)`);
-    await click(left ? 'Continue:' : 'Study this day’s words again');
+    check(left === 0 ? (await page()).includes('Take the daily exam') : (await page()).includes(`Continue: ${left} word`), `on another device the rest is offered (${left} left)`);
+    sql(`update vocabulary_plan_entries set studied_at = null, recalled_at = null where date = '${today}'`);
+    await open(PLANNER);
+    await click('Start learning: 4 words');
     await waitFor("!!document.querySelector('.vs-play')");
-    await play({ kind: 'day' });
+    await play({ kind });
+    await click('Start the exam');
+    await play({ kind });
+    await says('Day finished. Exam: 8 of 8 right');
     await click('Back to the day');
     await ready();
     check((await text('.vs-figures')).replace(/\s+/g, ' ').startsWith('4 Planned 4 Studied'), 'all four are studied');
@@ -130,7 +136,7 @@ await run(async () => {
   await part('Games, listening and one section', async () => {
     await open(PLANNER);
     await ready();
-    await click('Games and cards');
+    await click('Games');
     await says('4 chosen words');
     check((await page()).includes('Context trainer'), 'the day opens in every activity');
     await open(PLANNER);
@@ -141,7 +147,7 @@ await run(async () => {
     sql(`update vocabulary_plan_entries set studied_at = null, recalled_at = null where date = '${today}'`);
     await open(PLANNER);
     await ready();
-    await click('Games and cards');
+    await click('Games');
     await says('Match');
     await evaluate("[...document.querySelectorAll('.vs-option')].find((b) => b.innerText.startsWith('Match')).click()");
     await click('Start: Match');
@@ -186,7 +192,7 @@ await run(async () => {
     await shot('past');
     await click('Study this day’s words again');
     await waitFor("!!document.querySelector('.vs-play')");
-    check((await kept('day')).words.length === 3, "a past day's words can be studied again");
+    check((await kept(`plan:${yesterday}`)).words.length === 3, "a past day's words can be studied again");
     await click('Stop practising');
     await waitFor(`location.pathname.endsWith('${yesterday}')`);
   });

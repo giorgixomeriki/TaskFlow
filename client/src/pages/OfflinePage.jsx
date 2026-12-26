@@ -4,16 +4,19 @@ import LoadingSpinner from '../components/LoadingSpinner';
 import { openAccountStores } from '../components/vocab/accountStore';
 import { ACTIVITIES, buildPractice } from '../components/vocab/exercises';
 import Icon, { IconButton } from '../components/vocab/Icon';
-import { isFresh, keepRunning, running } from '../components/vocab/learnStores';
-import { dayName, longDay, addDays, isDate, onDay, sessionOf } from '../components/vocab/plan';
+import { isFresh, keepRunning, listening, missedWords, running } from '../components/vocab/learnStores';
+import { lessonKey, lessonOf, packLesson, placeOf, startLesson, unpackLesson } from '../components/vocab/lesson';
+import LessonView from '../components/vocab/LessonView';
+import { LISTEN_DEFAULTS, Listening, wordsToHear } from '../components/vocab/Listening';
+import { dayName, longDay, addDays, isDate, onDay } from '../components/vocab/plan';
 import Player, { Results } from '../components/vocab/Player';
-import { buildDay, pack, rolesOf, unpack } from '../components/vocab/sessions';
+import { pack, unpack } from '../components/vocab/sessions';
 import { usePrefs } from '../components/vocab/usePrefs';
 import { StudioContext } from '../components/vocab/VocabularyStudio';
 import { plural, shortGeorgian } from '../components/vocab/words';
 import { useAuth } from '../context/AuthContext';
 import { useEnglishAuth } from '../context/EnglishAuthContext';
-import useSpeech from '../hooks/useSpeech';
+import useSpeech, { englishVoices } from '../hooks/useSpeech';
 import { ExportButtons, downloadState } from '../offline/DayDownloads';
 import offline, { deviceToday, getAccount, install, sizeText, useInstallOffer, useIsOnline, useOffline } from '../offline/offline';
 import { getPlanRange } from '../services/vocabularyStudioService';
@@ -23,7 +26,7 @@ const TOAST_MS = 5000;
 const DAYS_BACK = 7;
 const DAYS_AHEAD = 21;
 /** Those that need no sound: without a connection a phone may have no English voice. */
-const OFFLINE_ACTIVITIES = ['cards', 'cardsBack', 'type', 'meaning', 'match', 'gap', 'context', 'trainer', 'sentence', 'definition'];
+const OFFLINE_ACTIVITIES = ['meaning', 'match', 'gap', 'context', 'trainer', 'sentence', 'definition'];
 const nothing = () => {};
 
 const savedText = (iso) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -176,36 +179,43 @@ function Downloads() {
   );
 }
 
-function makeSession(download, activity, minutes) {
-  const session = sessionOf({ ...download.day, today: deviceToday() });
-  const wanted = new Set(session.wordIds);
-  const all = { ...download.set, words: download.set.words.filter((w) => wanted.has(w.item.id)) };
-  if (activity !== 'day') return buildPractice(activity, all, all.words.length).questions;
-  const roles = rolesOf(all.words);
-  return buildDay(all, roles, minutes).filter((q) => !q.listenOnly);
-}
+/** A voice that is on the device itself. Online voices are silent without a connection. */
+const hasOwnVoice = () => 'speechSynthesis' in window && englishVoices().some((v) => v.localService);
 
-function DayPage({ date, download, onPlay }) {
-  const [prefs] = usePrefs();
+function DayPage({ date, download, onPlay, onLesson, onListen }) {
   const [error, setError] = useState('');
   const today = deviceToday();
-  const { words, reviews } = download.day;
+  const { words, reviews, counts } = download.day;
   const left = words.filter((w) => !w.isStudied && !w.movedTo).length;
-  const kept = running.use().offline;
-  const waiting = isFresh(kept) && kept.date === date ? kept : null;
+  const all = words.map((w) => w.item.id);
+  const stored = running.use();
+  const isHere = (kept) => isFresh(kept) && kept.words.every((w) => download.accepted[w.item.id]); // one begun in the planner may have newer words
+  const lesson = isHere(stored[lessonKey(date)]) ? stored[lessonKey(date)] : null;
+  const session = isFresh(stored.offline) && stored.offline.date === date ? stored.offline : null;
+  const missed = missedWords.use().filter((id) => all.includes(id));
 
-  const start = async (activity) => {
+  const learn = async (only) => {
     setError('');
-    const questions = makeSession(download, activity, prefs.minutes);
-    if (!questions.length) { setError('None of these words fits this exercise.'); return; }
+    const kept = stored[lessonKey(date, only)];
+    if (isHere(kept) && kept.kind === 'Daily') { onLesson(unpackLesson(kept)); return; }
+    const parts = only ? { cards: all, recall: all, exam: all, repeat: missed } : lessonOf({ ...download.day, today });
+    const made = startLesson({ set: download.set, date, only, ...parts, startedAt: Date.now() });
+    if (!made) { setError('There is nothing to study on this day.'); return; }
     try {
       // Starting is the decision to learn these words, so their first answers count, like in the planner.
-      const added = activity === 'day' ? [...new Set(questions.map((q) => q.word))].filter((w) => w.item.state === 'Unseen').map((w) => ({ wordId: w.item.id, action: 'Start' })) : [];
+      const added = only === 'exam' ? [] : download.set.words.filter((w) => w.item.state === 'Unseen' && (parts.cards.includes(w.item.id) || parts.recall.includes(w.item.id))).map((w) => ({ wordId: w.item.id, action: 'Start' }));
       if (added.length) await offline.add(added, today);
     } catch { setError('This device has no room to keep your answers. Free some space and try again.'); return; }
-    const session = { date, activity, questions, startedAt: Date.now() };
-    keepRunning('offline', pack(session));
-    onPlay(session);
+    keepRunning(lessonKey(date, only), packLesson(made));
+    onLesson(made);
+  };
+  const play = (activity) => {
+    setError('');
+    const { questions } = buildPractice(activity, download.set, download.set.words.length);
+    if (!questions.length) { setError('None of these words fits this exercise.'); return; }
+    const next = { date, activity, questions, startedAt: Date.now() };
+    keepRunning('offline', pack(next));
+    onPlay(next);
   };
   const list = [...words.map((w) => ({ ...w, note: w.isRecalled ? 'Recalled' : w.isStudied ? 'Studied' : '' })), ...reviews.map((r) => ({ ...r, note: 'Review' }))];
   return (
@@ -216,12 +226,21 @@ function DayPage({ date, download, onPlay }) {
         {date > today && <p className="vs-muted">Planned for {onDay(date, today)}. If you start now, your answers count as reviews, and the day’s list stays open.</p>}
         {error && <p className="vs-bad" role="alert">{error}</p>}
         <div className="vs-row">
-          {waiting && <button type="button" className="vs-btn is-primary is-large" onClick={() => onPlay(unpack(waiting))}>Continue at question {(waiting.progress?.at ?? 0) + 1}</button>}
-          <button type="button" className={`vs-btn is-large${waiting ? '' : ' is-primary'}`} onClick={() => start('day')}><Icon name="play" />{waiting ? 'Start again' : left && left < words.length ? `Continue: ${plural(left, 'word')}` : left ? 'Start learning' : 'Study again'}</button>
+          <button type="button" className="vs-btn is-primary is-large" onClick={() => learn()}>{!lesson && <Icon name="play" />}{lesson ? `Continue: ${placeOf(lesson)}` : left && left < words.length ? `Continue: ${plural(left, 'word')}` : left ? 'Start learning' : 'Study again'}</button>
+          {session && <button type="button" className="vs-btn is-large" onClick={() => onPlay(unpack(session))}>Continue {ACTIVITIES[session.activity]?.name ?? 'the session'}, {(session.progress?.at ?? 0) + 1} of {session.progress?.queue.length ?? session.questions.length}</button>}
         </div>
+        {words.length > 0 && (
+          <div className="vs-ways" role="group" aria-label="One activity with this day’s words">
+            <button type="button" className="vs-btn" onClick={() => learn('cards')}>Flashcards</button>
+            <button type="button" className="vs-btn" onClick={() => learn('recall')}>Recall</button>
+            <button type="button" className="vs-btn" disabled={!missed.length} onClick={() => learn('repeat')}>Missed{missed.length > 0 && ` (${missed.length})`}</button>
+            <button type="button" className="vs-btn" onClick={() => learn('exam')}>Exam{counts.exam && ` ${counts.exam.correct}/${counts.exam.questions}`}</button>
+            <button type="button" className="vs-btn" onClick={() => (hasOwnVoice() ? onListen(download.set.words.filter((w) => all.includes(w.item.id))) : setError('This device has no English voice of its own, so listening needs a connection.'))}>Listen</button>
+          </div>
+        )}
         <section>
-          <h2 className="vs-h2" style={{ marginBottom: 10 }}>Or one exercise</h2>
-          <div className="vs-choices">{OFFLINE_ACTIVITIES.map((key) => <button key={key} type="button" className="vs-option" onClick={() => start(key)}>{ACTIVITIES[key].name}<small>{ACTIVITIES[key].about}</small></button>)}</div>
+          <h2 className="vs-h2" style={{ marginBottom: 10 }}>Games and sentences</h2>
+          <div className="vs-choices">{OFFLINE_ACTIVITIES.map((key) => <button key={key} type="button" className="vs-option" onClick={() => play(key)}>{ACTIVITIES[key].name}<small>{ACTIVITIES[key].about}</small></button>)}</div>
         </section>
         <section>
           <h2 className="vs-h2">Words</h2>
@@ -250,12 +269,16 @@ export default function OfflinePage() {
   const { isLoaded, days } = useOffline();
   const [session, setSession] = useState(null);
   const [result, setResult] = useState(null);
+  const [lesson, setLesson] = useState(null);
+  const [isListening, setIsListening] = useState(false);
+  const heard = listening.use();
   const download = isDate(date) ? days.find((d) => d.date === date) : null;
-  useEffect(() => { setSession(null); setResult(null); }, [date]);
+  const leave = useCallback(() => { setSession(null); setResult(null); setLesson(null); setIsListening(false); }, []);
+  useEffect(() => { leave(); }, [date, leave]);
+  const listen = (words) => { setLesson(null); listening.set({ name: longDay(date), words: wordsToHear(words), at: 0, settings: { ...LISTEN_DEFAULTS, ...listening.get()?.settings } }); setIsListening(true); };
 
   const onProgress = useCallback((progress) => { const s = running.get().offline; if (s) keepRunning('offline', { ...s, progress }); }, []);
   const onFinish = useCallback((r) => { keepRunning('offline', null); setResult(r); }, []);
-  const leave = () => { setSession(null); setResult(null); };
   const words = useMemo(() => [...new Map(session?.questions.flatMap((q) => q.words ?? [q.word]).map((w) => [w.item.id, w]) ?? []).values()], [session]);
   const again = (ids) => {
     const set = { ...download.set, words: download.set.words.filter((w) => ids.includes(w.item.id)) };
@@ -266,10 +289,12 @@ export default function OfflinePage() {
   };
 
   let content;
-  if (session && result) content = <Results activity={session.activity} isOffline result={result} words={words} againLabel="Back to the day" setupLabel="All downloads" onAgain={leave} onSetup={() => navigate('/offline')} onMissed={again} />;
+  if (isListening) content = <Listening session={heard} onSession={(change) => listening.set({ ...listening.get(), ...change })} closeLabel="Back to the day" onClose={leave} />;
+  else if (lesson) content = <LessonView key={lesson.startedAt} lesson={lesson} name={longDay(lesson.date)} isOffline onLeave={leave} onListen={listen} />;
+  else if (session && result) content = <Results activity={session.activity} isOffline result={result} words={words} againLabel="Back to the day" setupLabel="All downloads" onAgain={leave} onSetup={() => navigate('/offline')} onMissed={again} />;
   else if (session) content = <Player key={session.startedAt} activity={session.activity === 'day' ? undefined : session.activity} name={longDay(session.date)} questions={session.questions} saved={session.progress} onProgress={onProgress} onFinish={onFinish} onQuit={leave} />;
-  else if (download) content = <DayPage date={date} download={download} onPlay={(s) => { setResult(null); setSession(s); }} />;
+  else if (download) content = <DayPage date={date} download={download} onPlay={(s) => { setResult(null); setSession(s); }} onLesson={setLesson} onListen={listen} />;
   else if (date && isLoaded) content = <div className="vs-page"><div className="vs-empty"><h1 className="vs-h2">This day isn’t on this device</h1><Link to="/offline" className="vs-btn is-primary">All downloads</Link></div></div>;
   else content = <Downloads />;
-  return <Shell isPlaying={!!session && !result}>{content}</Shell>;
+  return <Shell isPlaying={(!!session && !result) || !!lesson || isListening}>{content}</Shell>;
 }

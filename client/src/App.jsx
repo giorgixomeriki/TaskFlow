@@ -29,6 +29,7 @@ import LearningProgressPage    from './pages/LearningProgressPage';
 import VocabularyStudio        from './components/vocab/VocabularyStudio';
 import VocabularyWordsPage     from './pages/VocabularyWordsPage';
 import VocabularyPlannerPage   from './pages/VocabularyPlannerPage';
+import VocabularyLessonPage    from './pages/VocabularyLessonPage';
 import VocabularySortPage      from './pages/VocabularySortPage';
 import VocabularyPracticePage  from './pages/VocabularyPracticePage';
 import VocabularySessionPage from './pages/VocabularySessionPage';
@@ -105,6 +106,7 @@ export default function App() {
             {/* One route for the list and an open word, so the list stays as it is behind it. */}
             <Route path=":id?" element={<VocabularyWordsPage />} />
             <Route path="planner/:date?" element={<VocabularyPlannerPage />} />
+            <Route path="planner/:date/learn" element={<VocabularyLessonPage />} />
             <Route path="sort" element={<VocabularySortPage />} />
             <Route path="practice" element={<VocabularyPracticePage />} />
             <Route path="today" element={<VocabularySessionPage key="day" kind="day" />} />

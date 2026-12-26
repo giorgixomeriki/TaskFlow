@@ -63,7 +63,11 @@ export function sendWordChangesOnLeave(changes) {
   if (!token || body.length > 60000 || body.length < 15) return;
   fetch('/api/v1/vocabulary/library/states', { method: 'PUT', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body }).catch(() => {});
 }
-export const studyWords = (wordIds) => data(englishApi.post('/vocabulary/my-words', { wordIds }));
+/** Adding a word twice does no harm. The API refuses when a change still being saved adds the same word at that moment; by then it is there. */
+export const studyWords = (wordIds) => {
+  const add = () => data(englishApi.post('/vocabulary/my-words', { wordIds }));
+  return add().catch((err) => { if (err.response?.status === 409) return add(); throw err; });
+};
 export const saveNote = (userVocabularyId, note) => data(englishApi.put(`/vocabulary/deck/${userVocabularyId}/note`, { note }));
 
 export const pickPracticeWords = (body) => data(englishApi.post('/vocabulary/practice', body));
@@ -87,6 +91,8 @@ export const markPlanStudied = (wordIds) => englishApi.post('/vocabulary/planner
 
 /** One day with everything its exercises need, to keep on the device. */
 export const getOfflineDay = (date) => data(englishApi.get(`/vocabulary/planner/${date}/offline`));
+/** Words studied in the week of that day, with some from the weeks before. */
+export const getWeekExam = (date) => data(englishApi.get(`/vocabulary/planner/${date}/week-exam`));
 /** Safe to send again: each record counts once. */
 export const sendOfflineRecords = (body) => data(englishApi.post('/vocabulary/planner/sync', body));
 

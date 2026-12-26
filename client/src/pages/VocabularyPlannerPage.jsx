@@ -3,9 +3,12 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import LoadError from '../components/LoadError';
 import LoadingSpinner from '../components/LoadingSpinner';
 import Icon, { IconButton } from '../components/vocab/Icon';
-import { isFresh, running } from '../components/vocab/learnStores';
+import { lessonKey, lessonOf, placeOf } from '../components/vocab/lesson';
+import { isFresh, missedWords, running } from '../components/vocab/learnStores';
 import PlanDialog from '../components/vocab/PlanDialog';
-import { addDays, addMonths, dayName, isDate, longDay, monthName, monthOf, nearName, onDay, sessionOf, shortDay, weekName, weekOf } from '../components/vocab/plan';
+import ReminderDialog from '../components/vocab/ReminderDialog';
+import { activityOf, addDays, addMonths, dayName, isDate, longDay, monthName, monthOf, nearName, onDay, shortDay, weekName, weekOf } from '../components/vocab/plan';
+import { usePrefs } from '../components/vocab/usePrefs';
 import useMenu from '../components/vocab/useMenu';
 import { useStudio } from '../components/vocab/VocabularyStudio';
 import { messageOf, plural, shortGeorgian } from '../components/vocab/words';
@@ -40,6 +43,8 @@ function useFresh(key, load) {
 }
 
 function Settings({ settings, onSaved }) {
+  const [prefs, setPrefs] = usePrefs();
+  const [reminds, setReminds] = useState(false);
   const { notify, prepare, refresh } = useStudio();
   const menu = useMenu();
   const latest = useRef(settings);
@@ -51,14 +56,19 @@ function Settings({ settings, onSaved }) {
     try { await savePlanSettings(latest.current); await prepare(); refresh(); onSaved(); } catch (err) { notify(messageOf(err, 'That wasn’t saved. Please try again.')); }
   };
   return (
+    <>
     <details className="vs-menu" ref={menu}>
       <summary className="vs-btn" aria-label="Planner settings"><Icon name="settings" /></summary>
       <div>
         <label>New words a day<select value={shown.newPerDay} onChange={(e) => save({ newPerDay: Number(e.target.value) })}>{NEW_PER_DAY.map((n) => <option key={n}>{n}</option>)}</select></label>
         <label>Choose words for me every day<input type="checkbox" checked={shown.chooseDaily} onChange={(e) => save({ chooseDaily: e.target.checked })} /></label>
         <label>Move unfinished words to the next day with room<input type="checkbox" checked={shown.moveUnfinished} onChange={(e) => save({ moveUnfinished: e.target.checked })} /></label>
+        <label>Hide Georgian in lists until I point at it<input type="checkbox" checked={prefs.hideGeorgian} onChange={(e) => setPrefs({ hideGeorgian: e.target.checked })} /></label>
+        <button type="button" className="vs-btn" onClick={() => { menu.current.removeAttribute('open'); setReminds(true); }}><Icon name="bell" />Daily reminder</button>
       </div>
     </details>
+    {reminds && <ReminderDialog onClose={() => setReminds(false)} />}
+    </>
   );
 }
 
@@ -124,12 +134,16 @@ function Day({ date, day, patch }) {
   const isPast = date < today;
   const isFuture = date > today;
   const newWords = words.filter((w) => w.kind === 'New').length;
-  const session = sessionOf(day);
-  const started = running.use().day;
-  const kept = isFresh(started) && started.planDate === date ? started : null;
+  const lesson = lessonOf(day);
+  const lessons = running.use();
+  const kept = isFresh(lessons[lessonKey(date)]) ? lessons[lessonKey(date)] : null;
+  const older = date === today ? Object.entries(lessons).find(([key, l]) => /^plan:[\d-]+$/.test(key) && l.date !== today && isFresh(l))?.[1] : null;
+  const inDay = new Set(words.map((w) => w.item.id));
+  const missed = missedWords.use().filter((id) => inDay.has(id)).length;
 
   const practise = (wordIds) => navigate(`${HOME}/practice?mode=Selected`, { state: { wordIds: wordIds.slice(0, MAX_PRACTICE) } });
-  const start = () => navigate(`${HOME}/today?start=1`, kept ? undefined : { state: { wordIds: session.wordIds, planDate: date } });
+  const learn = (only, of = date) => navigate(`${PLANNER}/${of}/learn${only ? `?only=${only}` : ''}`);
+  const listen = () => navigate(`${HOME}/listen`, { state: { wordIds: words.map((w) => w.item.id).slice(0, MAX_PRACTICE), name: `Words for ${onDay(date, today)}`, back: `${PLANNER}${date === today ? '' : `/${date}`}` } });
   const actions = {
     move: (list) => setMoving(list),
     remove: (list) => {
@@ -149,9 +163,10 @@ function Day({ date, day, patch }) {
   const isEmpty = words.length === 0;
   const chooseButton = (isMain) => <button type="button" className={`vs-btn${isMain ? ' is-primary is-large' : ''}`} disabled={busy} onClick={choose}>Choose {isMain ? `${settings.newPerDay} words ` : ''}for me</button>;
   const addButton = (isMain) => <button type="button" className={`vs-btn${isMain ? ' is-large' : ''}`} onClick={pickMyself}><Icon name="plus" />{isMain ? 'Pick words myself' : 'Add words'}</button>;
-  const startLabel = kept ? `Continue at question ${(kept.progress?.at ?? 0) + 1} of ${kept.progress?.queue.length ?? kept.questions.length}`
-    : session.left ? `${counts.studied ? 'Continue' : 'Start learning'}: ${[plural(session.left, 'word'), session.due && plural(session.due, 'review')].filter(Boolean).join(', ')}`
-    : session.due ? `Review ${plural(session.due, 'word')}` : 'Study this day’s words again';
+  const isExamNext = date === today && !kept && !lesson.left && !lesson.due && !isEmpty && !counts.exam;
+  const startLabel = kept ? `Continue: ${placeOf(kept)}`
+    : lesson.left ? `${counts.studied ? 'Continue' : 'Start learning'}: ${[plural(lesson.left, 'word'), lesson.due && plural(lesson.due, 'review')].filter(Boolean).join(', ')}`
+    : lesson.due ? `Review ${plural(lesson.due, 'word')}` : isExamNext ? 'Take the daily exam' : 'Study this day’s words again';
 
   return (
     <>
@@ -159,6 +174,9 @@ function Day({ date, day, patch }) {
         <div className="vs-stack vs-plan">
           {unfinished.length > 0 && (
             <div className="vs-card vs-row vs-plan-note"><p className="vs-grow">{plural(unfinished.length, 'word')} from earlier days {unfinished.length === 1 ? 'wasn’t' : 'weren’t'} studied.</p><button type="button" className="vs-btn" onClick={() => bring(unfinished)}>Move to today</button></div>
+          )}
+          {older && (
+            <div className="vs-card vs-row vs-plan-note"><p className="vs-grow">Not finished {onDay(older.date, today)}: {placeOf(older)}.</p><button type="button" className="vs-btn" onClick={() => learn(undefined, older.date)}>Continue it</button></div>
           )}
           {!isEmpty && (
             <div className="vs-card vs-stack">
@@ -172,9 +190,17 @@ function Day({ date, day, patch }) {
             <div className="vs-row">
               {isFuture
                 ? changeable.length > 0 && <button type="button" className="vs-btn is-large" onClick={() => bring(changeable.map((w) => ({ id: w.item.id, from: date })))}>Study these today instead</button>
-                : <button type="button" className="vs-btn is-primary is-large" onClick={start}>{!kept && <Icon name="play" />}{startLabel}</button>}
-              {!isFuture && !isEmpty && <button type="button" className="vs-btn is-large" onClick={() => practise(words.map((w) => w.item.id))}>Games and cards</button>}
-              {!isFuture && !isEmpty && <button type="button" className="vs-btn is-large" onClick={() => navigate(`${HOME}/listen`, { state: { wordIds: words.map((w) => w.item.id).slice(0, MAX_PRACTICE) } })}><Icon name="sound" />Listen</button>}
+                : <button type="button" className="vs-btn is-primary is-large" onClick={() => learn(isExamNext ? 'exam' : undefined)}>{!kept && <Icon name="play" />}{startLabel}</button>}
+            </div>
+          )}
+          {!isEmpty && (
+            <div className="vs-ways" role="group" aria-label="One activity with this day’s words">
+              <button type="button" className="vs-btn" onClick={() => learn('cards')}>Flashcards</button>
+              <button type="button" className="vs-btn" onClick={() => learn('recall')}>Recall</button>
+              <button type="button" className="vs-btn" disabled={!missed} onClick={() => learn('repeat')}>Missed{missed > 0 && ` (${missed})`}</button>
+              <button type="button" className="vs-btn" onClick={() => learn('exam')}>Exam{counts.exam && ` ${counts.exam.correct}/${counts.exam.questions}`}</button>
+              <button type="button" className="vs-btn" onClick={listen}>Listen</button>
+              <button type="button" className="vs-btn" onClick={() => practise(words.map((w) => w.item.id))}>Games</button>
             </div>
           )}
           {(!isEmpty || reviews.length > 0) && <DayDownloads day={day} />}
@@ -223,11 +249,29 @@ function Day({ date, day, patch }) {
   );
 }
 
-const describe = (d) => [d.planned > 0 && `${plural(d.planned, 'word')} planned, ${d.studied} studied`, d.reviews > 0 && plural(d.reviews, 'review')].filter(Boolean).join(', ') || 'Nothing planned';
+const describe = (d) => [d.planned > 0 && `${plural(d.planned, 'word')} planned, ${d.studied} studied`, d.reviews > 0 && plural(d.reviews, 'review'), d.exam && `exam ${d.exam.correct} of ${d.exam.questions}`].filter(Boolean).join(', ') || 'Nothing planned';
 
 function Week({ range, onOpen }) {
+  const navigate = useNavigate();
+  const { changePlan } = useStudio();
+  const [busy, setBusy] = useState(false);
   const { today, days } = range;
+  const { weekExam } = days[0];
+  const open = days.filter((d) => d.date >= today);
+  /** One request after another: each day leaves out what the ones before it took. */
+  const fillAll = async () => {
+    const undo = [];
+    for (const d of open) undo.push(...(await choosePlanWords(d.date)).undo); // eslint-disable-line no-await-in-loop
+    return { changed: undo.length, undo };
+  };
+  const fill = async () => { setBusy(true); await changePlan(fillAll, (n) => `${plural(n, 'word')} chosen for ${plural(open.length, 'day')}`, 'These days are already full'); setBusy(false); };
   return (
+    <>
+    <div className="vs-row vs-week-bar">
+      <button type="button" className="vs-btn is-primary" disabled={!days.some((d) => d.studied)} onClick={() => navigate(`${PLANNER}/${days[0].date < today && days[6].date >= today ? today : days[0].date}/learn?only=week`)}>Weekly exam</button>
+      {open.length > 1 && <button type="button" className="vs-btn" disabled={busy} onClick={fill}>{busy ? 'Choosing…' : `Fill ${open.length === 7 ? 'the week' : `these ${open.length} days`} for me`}</button>}
+      <span className="vs-muted">{weekExam ? `Last result: ${weekExam.correct} of ${weekExam.questions} right.` : days.some((d) => d.studied) ? 'What you studied this week, and some from the weeks before.' : 'The exam opens once you have studied words this week.'}</span>
+    </div>
     <div className="vs-week">
       {days.map((d) => (
         <button key={d.date} type="button" className={`vs-card${d.date === today ? ' is-today' : ''}`} onClick={() => onOpen(d.date)}>
@@ -240,6 +284,7 @@ function Week({ range, onOpen }) {
         </button>
       ))}
     </div>
+    </>
   );
 }
 
@@ -253,15 +298,16 @@ function Month({ range, date, onOpen }) {
           const counts = days.get(d);
           const isIn = d.slice(0, 7) === date.slice(0, 7);
           return (
-            <button key={d} type="button" className={`${d === range.today ? 'is-today' : ''}${isIn ? '' : ' is-other'}`} aria-label={`${longDay(d)}: ${describe(counts)}`} onClick={() => onOpen(d)}>
-              <span>{Number(d.slice(8))}</span>
+            <button key={d} type="button" className={`is-heat-${activityOf(counts, range.today)}${d === range.today ? ' is-today' : ''}${isIn ? '' : ' is-other'}`} aria-label={`${longDay(d)}: ${describe(counts)}`} onClick={() => onOpen(d)}>
+              <span>{Number(d.slice(8))}{counts.exam && <small>{counts.exam.correct}/{counts.exam.questions}</small>}</span>
               {counts.planned > 0 && <strong>{counts.planned}</strong>}
               {counts.planned > 0 && <Bar counts={counts} />}
             </button>
           );
         })}
       </div>
-      <p className="vs-muted">The large number is how many words are planned. The bar fills as you study them.</p>
+      <div className="vs-row vs-muted vs-heat-key"><span>Studied: none</span>{[0, 1, 2, 3, 4].map((n) => <i key={n} className={`is-heat-${n}`} />)}<span>20 or more</span></div>
+      <p className="vs-muted">The large number is how many words are planned, the bar how many of them are studied, and a small 9/12 is the exam. Open a day to see its words.</p>
     </>
   );
 }

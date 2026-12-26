@@ -67,6 +67,16 @@ await run(async () => {
     await click('Start learning 3 words');
     await waitFor("!!document.querySelector('.vs-play')", 'the session from quick sort');
     const sorted = await kept('day');
+    // While the last decision is still being saved, the API refuses a second request that adds the same word.
+    const added = await evaluate(`Promise.all([import('/src/services/englishApi.js'), import('/src/services/vocabularyStudioService.js')]).then(([{ default: api }, { studyWords }]) => {
+      let requests = 0;
+      const refuse = api.interceptors.request.use((config) => {
+        requests += 1;
+        return requests > 1 ? config : Promise.reject(Object.assign(new Error('conflict'), { response: { status: 409, data: {} } }));
+      });
+      return studyWords(['${sorted.words[0].item.id}']).then((words) => requests + ' ' + words.length).finally(() => api.interceptors.request.eject(refuse));
+    })`);
+    check(added === '2 1', 'two saves of the same word at once don’t stop a session');
     check(sorted.words.length === 3 && sorted.questions[0].kind === 'intro', 'quick sort leads straight into learning the three words');
     await play({ kind: 'day' });
     await says('right the first time');

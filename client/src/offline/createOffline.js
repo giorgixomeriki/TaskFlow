@@ -75,11 +75,17 @@ export function createOffline({ db, fetchDay, send, keepApp, alone = (work) => w
 
   /** Shows on the downloaded lists what the server will find too: only days up to `today` count as studied. */
   async function mark(records, today) {
-    const studied = new Map(records.filter((r) => r.action !== 'Start').map((r) => [r.wordId, r.isRecall]));
+    const studied = new Map(records.filter((r) => r.wordId && r.action !== 'Start').map((r) => [r.wordId, r.isRecall]));
     for (const day of state.days.filter((d) => d.date <= today && d.day.words.some((w) => studied.has(w.item.id)))) {
       const words = day.day.words.map((w) => (studied.has(w.item.id) ? { ...w, isStudied: true, isRecalled: w.isRecalled || !!studied.get(w.item.id) } : w));
       await putDay({ ...day, day: { ...day.day, words } });
     }
+  }
+
+  /** The result of an exam shows on the downloaded day at once, too. */
+  async function markExam(exam) {
+    const day = state.days.find((d) => d.date === exam.date);
+    if (day && exam.kind === 'Daily') await putDay({ ...day, day: { ...day.day, counts: { ...day.day.counts, exam: { questions: exam.questions, correct: exam.correct } } } });
   }
 
   async function add(entries, today) {
@@ -88,6 +94,7 @@ export function createOffline({ db, fetchDay, send, keepApp, alone = (work) => w
     await db.addRecords(records.map(({ isRecall, ...r }) => r));
     set({ waiting: state.waiting + records.length });
     await mark(records, today);
+    for (const { exam } of records) if (exam) await markExam(exam);
     if (sender !== null) flush();
   }
 

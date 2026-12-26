@@ -15,6 +15,7 @@ const PATHS = {
   play: 'M7 4.5v15l12-7.5-12-7.5Z',
   calendar: 'M4 6h16v14H4V6Zm0 4.5h16M8.5 3.5v4M15.5 3.5v4',
   download: 'M12 4v11m-5-4.5 5 5 5-5M5 20h14',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Zm4 4.5h4',
   folder: 'M3 6h6l2 2.5h10V19H3V6Z',
   edit: 'M4 20l1-4L16.5 4.5l3 3L8 19l-4 1Z',
   up: 'm6 15 6-6 6 6',

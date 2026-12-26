@@ -131,21 +131,19 @@ export function storyQuestions(story, items) {
 }
 
 /** Questions point at shared words; on the device each word is kept once. */
+export function packQuestions(questions, words) {
+  const at = (w) => words.indexOf(w);
+  return questions.map(({ word, words: many, left, right, ...q }) => (q.kind === 'match' ? { ...q, words: many.map(at), left: left.map(at), right: right.map(at) } : { ...q, right, word: at(word) }));
+}
+export function unpackQuestions(questions, words) {
+  const get = (i) => words[i];
+  return questions.map((q) => (q.kind === 'match' ? { ...q, words: q.words.map(get), left: q.left.map(get), right: q.right.map(get) } : { ...q, word: get(q.word) }));
+}
 export function pack({ questions, ...rest }) {
   const words = [...new Set(questions.flatMap((q) => q.words ?? [q.word]))];
-  const at = (w) => words.indexOf(w);
-  return {
-    ...rest, words,
-    questions: questions.map(({ word, words: many, left, right, ...q }) => (q.kind === 'match' ? { ...q, words: many.map(at), left: left.map(at), right: right.map(at) } : { ...q, right, word: at(word) })),
-  };
+  return { ...rest, words, questions: packQuestions(questions, words) };
 }
-export function unpack({ words, questions, ...rest }) {
-  const get = (i) => words[i];
-  return {
-    ...rest,
-    questions: questions.map((q) => (q.kind === 'match' ? { ...q, words: q.words.map(get), left: q.left.map(get), right: q.right.map(get) } : { ...q, word: get(q.word) })),
-  };
-}
+export const unpack = ({ words, questions, ...rest }) => ({ ...rest, questions: unpackQuestions(questions, words) });
 
 const MOST_MISSED = 100;
 /** Words answered wrongly or with help come first next time, until they are right without help. */

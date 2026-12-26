@@ -331,6 +331,43 @@ a.vs-option:hover { border-color: var(--primary); }
 a.vs-stage { display: block; }
 a.vs-stage:hover { border-color: var(--primary); }
 
+/* A day's lesson */
+.vs-flash { position: relative; touch-action: pan-y; user-select: none; cursor: pointer; min-height: 270px; }
+.vs-flash.is-turned { cursor: grab; }
+.vs-flash > .vs-row { gap: 10px; }
+.vs-back { font-size: 1.25rem; }
+.vs-card-menu { position: absolute; right: 8px; top: 8px; user-select: auto; cursor: auto; }
+.vs-card-menu > div { top: 40px; }
+.vs-swipe { position: absolute; top: 16px; font-weight: 700; padding: 4px 10px; border: 2px solid currentColor; border-radius: var(--radius-md); background: var(--surface); }
+.vs-swipe.is-left { right: 58px; opacity: calc(var(--swipe, 0) * -1); }
+.vs-swipe.is-right { left: 16px; opacity: var(--swipe, 0); }
+.vs-hidden-part { align-self: flex-start; }
+.vs-picture { font-size: 2.6rem; line-height: 1.2; }
+.vs-hint { text-align: center; }
+.vs-touch { display: none; }
+.vs-steps { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; font-size: 0.84rem; color: var(--text-secondary); }
+.vs-steps li { display: inline-flex; align-items: center; gap: 4px; padding-bottom: 3px; border-bottom: 2px solid transparent; }
+.vs-steps li.is-on { color: var(--text); font-weight: 650; border-color: var(--primary); }
+.vs-steps li.is-done { color: var(--vs-good); }
+.vs-steps svg { width: 15px; height: 15px; }
+.vs-ways { display: grid; grid-template-columns: repeat(6, auto); gap: 8px; justify-content: start; }
+.vs-week-bar .vs-muted { flex: 1 1 260px; }
+.vs-scores { display: flex; flex-direction: column; gap: 6px; }
+.vs-scores > div { display: flex; gap: 10px; }
+.vs-scores dt { min-width: 118px; color: var(--text-secondary); }
+.vs-inline { width: auto !important; min-width: 0; }
+
+/* The month as a heat map: one colour, stronger with more words studied. */
+.vs-month button.is-heat-1, .vs-heat-key .is-heat-1 { background: color-mix(in srgb, #3987e5 16%, var(--surface)); }
+.vs-month button.is-heat-2, .vs-heat-key .is-heat-2 { background: color-mix(in srgb, #3987e5 32%, var(--surface)); }
+.vs-month button.is-heat-3, .vs-heat-key .is-heat-3 { background: color-mix(in srgb, #3987e5 50%, var(--surface)); }
+.vs-month button.is-heat-4, .vs-heat-key .is-heat-4 { background: color-mix(in srgb, #3987e5 68%, var(--surface)); }
+.vs-month button[class*="is-heat-"]:not(.is-heat-0) > span:first-child { color: var(--text); }
+.vs-month button > span:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 4px; }
+.vs-month button small { font-size: 0.72rem; }
+.vs-heat-key { gap: 5px; }
+.vs-heat-key i { width: 16px; height: 16px; border: 1px solid var(--border-hover); border-radius: 4px; background: var(--surface); }
+
 .vs-narrow { display: none; }
 @container studio (max-width: 1080px) {
   .vs-narrow { display: inline-flex; }
@@ -362,7 +399,11 @@ a.vs-stage:hover { border-color: var(--primary); }
   .vs-btn, .vs select, .vs-chip, .vs-choice { min-height: 44px; }
   .vs select { height: 44px; }
   .vs-item { padding: 0 6px 0 12px; }
-  .vs-search kbd, .vs-wide { display: none; }
+  .vs-search kbd, .vs-wide, .vs-rates .vs-wide { display: none; }
+  .vs-touch { display: inline; }
+  .vs-ways { grid-template-columns: repeat(3, 1fr); }
+  .vs-ways .vs-btn { padding: 6px 4px; }
+  .vs-form select.vs-inline { width: auto; }
   .vs-page { padding: 16px 12px 40px; }
   .vs-play { padding: 10px 12px 28px; }
   .vs-question { padding: 20px 16px; min-height: 150px; }

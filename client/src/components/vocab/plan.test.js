@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addDays, addMonths, dayName, isDate, monthOf, planChanges, sessionOf, weekOf } from './plan.js';
+import { activityOf, addDays, addMonths, dayName, isDate, monthOf, planChanges, weekOf } from './plan.js';
 
 test('weeks start on Monday and cross months and years', () => {
   assert.deepEqual([weekOf('2027-01-01')[0], weekOf('2027-01-01')[6]], ['2026-12-28', '2027-01-03']);
@@ -31,10 +31,13 @@ test('a big group is spread over days, and keeps where it came from', () => {
   assert.deepEqual(planChanges(words.slice(0, 1), '2026-12-31'), [{ id: 'a', from: '2026-12-26', to: '2026-12-31' }]);
 });
 
-test('a session takes what is left of today, and all of a past day', () => {
-  const word = (id, isStudied, movedTo = null) => ({ item: { id }, isStudied, movedTo });
-  const day = { today: '2026-12-26', counts: { date: '2026-12-26' }, words: [word('done', true), word('open', false)], reviews: [{ item: { id: 'due' }, wasCorrect: null }, { item: { id: 'reviewed' }, wasCorrect: true }] };
-  assert.deepEqual(sessionOf(day), { left: 1, due: 1, wordIds: ['open', 'due'] });
-  assert.deepEqual(sessionOf({ ...day, words: [word('done', true)], reviews: [day.reviews[1]] }).wordIds, ['done', 'reviewed']);
-  assert.deepEqual(sessionOf({ ...day, counts: { date: '2026-12-20' }, words: [word('a', false), word('b', false, '2026-12-21')] }).wordIds, ['a', 'b', 'due', 'reviewed']);
+test('spreading leaves room for what is already planned', () => {
+  const words = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+  assert.deepEqual(planChanges(words, '2026-12-30', 2, { '2026-12-30': 1, '2026-12-31': 7 }).map((c) => c.to), ['2026-12-30', '2027-01-01', '2027-01-01', '2027-01-02']);
+});
+
+test('the colour of a day follows what was done, not what was planned', () => {
+  const level = (studied, reviews, date = '2026-12-20') => activityOf({ date, planned: 30, studied, reviews }, '2026-12-26');
+  assert.deepEqual([level(0, 0), level(1, 0), level(3, 2), level(10, 0), level(15, 9)], [0, 1, 2, 3, 4]);
+  assert.equal(level(0, 12, '2026-12-26'), 0, 'reviews that still wait are not activity');
 });

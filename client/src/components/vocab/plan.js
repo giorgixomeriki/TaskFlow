@@ -32,18 +32,21 @@ export const onDay = (date, today) => nearName(date, today)?.toLowerCase() ?? sh
 
 /**
  * @param {{id: string, from?: string}[]} words
- * @param {number} [perDay] spread over as many days as needed, this many on each
+ * @param {number} [perDay] spread over as many days as needed, up to this many on each
+ * @param {Record<string, number>} [planned] how many words the days already have
  */
-export const planChanges = (words, date, perDay) => words.map((w, i) => ({ ...w, to: perDay ? addDays(date, Math.floor(i / perDay)) : date }));
+export function planChanges(words, date, perDay, planned = {}) {
+  if (!perDay) return words.map((w) => ({ ...w, to: date }));
+  const changes = [];
+  for (let day = date; changes.length < words.length; day = addDays(day, 1)) {
+    const room = Math.max(0, perDay - (planned[day] ?? 0));
+    changes.push(...words.slice(changes.length, changes.length + room).map((w) => ({ ...w, to: day })));
+  }
+  return changes;
+}
 
-const MOST_PLANNED = 30;
-const MOST_REVIEWS = 20;
-/** What one session of the day consists of: what is still to do, or everything once that is done. */
-export function sessionOf(day) {
-  const { today, counts: { date }, words, reviews } = day;
-  const ids = (list) => list.map((w) => w.item.id);
-  const waiting = ids(words.filter((w) => !w.isStudied && !w.movedTo));
-  const due = ids(reviews.filter((r) => r.wasCorrect === null));
-  if (date === today && (waiting.length || due.length)) return { left: waiting.length, due: due.length, wordIds: [...waiting.slice(0, MOST_PLANNED), ...due.slice(0, MOST_REVIEWS)] };
-  return { left: 0, due: 0, wordIds: [...ids(words), ...ids(reviews)].slice(0, MOST_PLANNED + MOST_REVIEWS) };
+/** 0 to 4, for the colour of a day in the month: words studied, and on past days reviews answered beside the plan. */
+export function activityOf({ date, studied, reviews }, today) {
+  const n = studied + (date < today ? reviews : 0);
+  return [1, 5, 10, 20].filter((from) => n >= from).length;
 }

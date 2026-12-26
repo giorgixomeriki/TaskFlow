@@ -5,7 +5,6 @@ import LoadingSpinner from '../components/LoadingSpinner';
 import { bests, isFresh, keepRunning, missedWords, running } from '../components/vocab/learnStores';
 import Player, { Results } from '../components/vocab/Player';
 import { buildDay, buildMarathon, pack, rolesOf, unpack, updateBest } from '../components/vocab/sessions';
-import { onDay } from '../components/vocab/plan';
 import { usePrefs } from '../components/vocab/usePrefs';
 import { useStudio } from '../components/vocab/VocabularyStudio';
 import { FIELDS, FLAGS, LEVELS, STAGE_NAMES, STATES, STATUSES, TYPES, messageOf, plural, topicName } from '../components/vocab/words';
@@ -131,10 +130,10 @@ export default function VocabularySessionPage({ kind }) {
   const navigate = useNavigate();
   const { state } = useLocation();
   const [params] = useSearchParams();
-  const { overview, refresh } = useStudio();
+  const { refresh } = useStudio();
   const [prefs] = usePrefs();
   const filterKey = filterParams(params).toString();
-  const { wordIds, planDate } = state ?? {}; // planDate: the words are one day's list in the planner
+  const { wordIds } = state ?? {};
   const wantsStart = params.get('start') === '1';
   const [session, setSession] = useState(null);
   const [result, setResult] = useState(null);
@@ -158,13 +157,13 @@ export default function VocabularySessionPage({ kind }) {
       const made = await (kind === 'day' ? createDay({ prefs, filterKey, wordIds, ...choice }) : createMarathon(choice));
       if (!isHere.current) return;
       if (!made) { setError(kind === 'day' ? 'There is nothing to study with these settings.' : 'There are no words for this yet. Choose others.'); return; }
-      const next = { ...made, startedAt: Date.now(), ...(planDate && { planDate }) };
+      const next = { ...made, startedAt: Date.now() };
       keepRunning(kind, pack(next));
       setResult(null);
       setSession({ ...next, id: next.startedAt });
       navigate(`${PAGE}?start=1`, { replace: true, state: null }); // a reload continues instead of starting over
     } catch (err) { setError(messageOf(err, LOAD_ERROR)); } finally { isStarting.current = false; setBusy(false); }
-  }, [kind, prefs, filterKey, wordIds, planDate, navigate, PAGE]);
+  }, [kind, prefs, filterKey, wordIds, navigate, PAGE]);
 
   const isOwnChoice = !!wordIds || !!filterKey;
   useEffect(() => {
@@ -175,13 +174,12 @@ export default function VocabularySessionPage({ kind }) {
   const onProgress = useCallback((progress) => { const s = running.get()[kind]; if (s) keepRunning(kind, { ...s, progress }); }, [kind]);
   const onFinish = useCallback((r) => { keepRunning(kind, null); setResult(kind === 'marathon' ? { ...r, score: scoreMarathon(r, session) } : r); refresh(); }, [kind, session, refresh]);
   const words = useMemo(() => [...new Map(session?.questions.flatMap((q) => q.words ?? [q.word]).filter((w) => !w.item.id.startsWith('text:')).map((w) => [w.item.id, w]) ?? []).values()], [session]);
-  const day = session?.planDate;
-  const leave = () => { setSession(null); setResult(null); navigate(day ? `${HOME}/planner/${day}` : PAGE, { replace: true }); };
-  const name = kind === 'marathon' ? 'Marathon' : day ? `Words for ${onDay(day, overview?.plan.date ?? day)}` : 'Today’s session';
+  const leave = () => { setSession(null); setResult(null); navigate(PAGE, { replace: true }); };
+  const name = kind === 'marathon' ? 'Marathon' : 'Today’s session';
 
   if (session && result) {
     return (
-      <Results activity={kind} result={result} words={words} againLabel={day ? 'Back to the day' : kind === 'day' ? 'Another session' : 'Another marathon'} setupLabel="Back to the words" onAgain={leave} onSetup={() => navigate(HOME)}
+      <Results activity={kind} result={result} words={words} againLabel={kind === 'day' ? 'Another session' : 'Another marathon'} setupLabel="Back to the words" onAgain={leave} onSetup={() => navigate(HOME)}
         onOpenWord={(id) => navigate(`${HOME}/${id}`)} onMissed={(ids) => navigate(`${HOME}/practice?mode=Selected&activity=battle&start=1`, { state: { wordIds: ids.slice(0, 50) } })}>
         {kind === 'marathon' ? <MarathonScore score={result.score} length={session.length} /> : session.about && <p>{session.about}.</p>}
       </Results>

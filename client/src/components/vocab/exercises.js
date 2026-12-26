@@ -100,6 +100,8 @@ export const MAKERS = {
     return example && { kind: 'tiles', word, ask: 'Build the sentence', prompt: example.georgianTranslation ?? word.item.displayWord, promptLang: example.georgianTranslation ? 'ka' : 'en', answer: example.parts.join(' '), full: example.englishText, tiles: mixed(example.parts), join: ' ' };
   },
   spell: (word) => ({ kind: 'type', word, ask: 'Write what you hear', say: word.item.displayWord, listenOnly: true, answer: word.item.displayWord }),
+  /** Heard and shown in Georgian, so it also works where there is no voice. */
+  spelling: (word) => ({ kind: 'type', word, ask: 'Listen and spell it', ...ka(word.item), say: word.item.displayWord, isSpoken: true, answer: word.item.displayWord }),
   write: (word) => ({ kind: 'write', word, ask: 'Write your own sentence' }),
 };
 

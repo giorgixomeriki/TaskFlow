@@ -115,26 +115,35 @@ await run(async () => {
     await open(`/offline/${today}`);
     await click('Start learning');
     await waitFor("!!document.querySelector('.vs-play')", 'the session');
-    await play({ kind: 'offline', upTo: 14, shots: 'play' });
+    const kind = `plan:${today}`;
+    await play({ kind, upTo: 14, shots: 'play' });
     const place = await text('.vs-play .vs-row .vs-muted');
     await send('Page.reload');
-    await click('Continue at question');
+    await click('Continue: Active recall');
     await waitFor("!!document.querySelector('.vs-play')");
     check(await text('.vs-play .vs-row .vs-muted') === place, `closing the app keeps the place (${place})`);
-    await play({ kind: 'offline', wrong: (n) => n === 3 });
+    await play({ kind, wrong: (n) => n === 3 });
+    await click('Start the exam');
+    await play({ kind });
+    await says('Day finished. Exam: 12 of 12 right');
     await says('Your answers are kept on this device');
     await layout('offline result');
     await click('Back to the day');
     await says('10 studied');
     await shot('offline-day');
-    for (const name of ['Flashcards', 'Georgian to English', 'English to Georgian', 'Matching', 'Choose by context']) {
+    check((await page()).includes('Exam 12/12'), 'the exam shows on the downloaded day');
+    for (const [name, key] of [['Flashcards', `${kind}:cards`], ['Recall', `${kind}:recall`], ['English to Georgian', 'offline'], ['Matching'], ['Choose by context', 'offline']]) {
       await click(name);
       await waitFor("!!document.querySelector('.vs-play')", name);
-      if (name === 'Flashcards') { await click('Show the answer'); await click('Good'); } else if (name === 'Matching') await play(); else await play({ kind: 'offline', upTo: 2 });
+      await play(key ? { kind: key, upTo: 2 } : {});
       if (name !== 'Matching') await click('Stop practising'); else await click('Back to the day');
       await waitFor("!!document.querySelector('.vs-choices')");
     }
     check(true, 'flashcards, recall, translation, matching and context work');
+    await click('Listen');
+    await says('1 of 10');
+    await click('Back to the day');
+    check(true, 'the day can be heard with the device’s own voice');
     const { records } = await stored();
     check(records.length > 20 && (await sync()).includes(`${records.length} answers waiting`), `${records.length} answers wait on the device`);
     check(attempts() === before.attempts && count('user_vocabularies') === before.mine, 'nothing has reached the server');
@@ -148,6 +157,7 @@ await run(async () => {
     check((await stored()).records.length === 0, 'and leave the device');
     check(count('user_vocabularies') === before.mine + 10, 'the new words are in My Words');
     const history = attempts() - before.attempts;
+    check(sql(`select date || ' ' || correct || '/' || questions from vocabulary_exams`) === `${today} 12/12`, 'the exam result arrived once');
     check(history === 10, `each word's first answer became one review (${history})`);
     check(count(`vocabulary_plan_entries where date = '${today}' and studied_at is not null`) === 10, 'the day is studied in the planner');
     // The same answers again, as after a connection that broke off before the confirmation.
@@ -163,9 +173,9 @@ await run(async () => {
     await connection(false);
     await evaluate("localStorage.removeItem('taskflow_token')");
     await send('Page.reload');
-    await click('Flashcards');
-    await click('Show the answer');
-    await click('Good');
+    await click('Recall');
+    await waitFor("!!document.querySelector('.vs-play .vs-bar')");
+    await play({ kind: `plan:${today}:recall`, upTo: 1 });
     await click('Stop practising');
     await connection(true);
     await until(async () => (await sync()).includes('Sign in to send it'), 'without a login the answer waits, and the page says so');

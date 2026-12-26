@@ -15,7 +15,7 @@ export const sql = (query) => execFileSync('psql', ['-h', 'localhost', '-d', DB,
 const problems = [];
 export const check = (ok, what) => { console.log(`${ok ? '  ok  ' : ' FAIL '} ${what}`); if (!ok) problems.push(what); };
 
-sql('delete from vocabulary_plan_entries; delete from vocabulary_plan_settings; delete from vocabulary_assessments; delete from vocabulary_review_attempts; delete from vocabulary_collections; delete from user_vocabularies; delete from vocabulary_words where owner_user_id is not null');
+sql('delete from vocabulary_exams; delete from vocabulary_plan_entries; delete from vocabulary_plan_settings; delete from vocabulary_assessments; delete from vocabulary_review_attempts; delete from vocabulary_collections; delete from user_vocabularies; delete from vocabulary_words where owner_user_id is not null');
 
 export const browser = await openBrowser({ base: BASE, sizes: SIZES, shots: process.env.SHOTS });
 const { send, evaluate, waitFor, click, type, open, resize, shot, consoleErrors, currentSize, close } = browser;
@@ -36,20 +36,20 @@ export const layout = async (where) => {
 
 /** The session as the device keeps it, which says what the right answers are. */
 export const kept = async (kind) => JSON.parse(await evaluate("localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('vocab-running:')) ?? '')") ?? '{}')?.[kind];
-export const step = () => text('.vs-play .vs-row .vs-muted');
+export const step = () => evaluate("[...document.querySelectorAll('.vs-steps .is-on, .vs-play .vs-row .vs-muted, .vs-question')].map((e) => e.innerText).join(' ')");
 
 /** @param {{upTo?: number, wrong?: (n: number) => boolean, kind?: string, shots?: string}} options answers from the kept session when `kind` is given, otherwise guesses */
 export async function play({ upTo = 400, wrong = () => false, kind, shots } = {}) {
   const seen = new Set();
   for (let n = 0; n < upTo; n += 1) {
-    if (!(await evaluate("!!document.querySelector('.vs-play')"))) return seen;
+    if (!(await evaluate("!!document.querySelector('.vs-play .vs-bar')"))) return seen; // finished, or before an exam
     const before = await step();
     const session = kind && await kept(kind);
     const q = session ? session.questions[session.progress.queue[session.progress.at]] : null;
-    const view = await evaluate("(() => { const q = document.querySelector('.vs-play'); return q.querySelector('.vs-match') ? 'match' : q.querySelector('.vs-tray') ? 'tiles' : q.querySelector('textarea') ? 'write' : q.querySelector('.vs-answers') ? 'choose' : q.querySelector('form') ? 'type' : 'intro'; })()");
-    const name = `${await text('.vs-stage-name')} ${view}`.trim();
+    const view = await evaluate("(() => { const q = document.querySelector('.vs-play'); return q.querySelector('.vs-flash') ? 'card' : q.querySelector('.vs-match') ? 'match' : q.querySelector('.vs-tray') ? 'tiles' : q.querySelector('textarea') ? 'write' : q.querySelector('.vs-answers') ? 'choose' : q.querySelector('form') ? 'type' : 'intro'; })()");
+    const name = `${await text('.vs-stage-name') || await text('.vs-steps .is-on')} ${view}`.trim();
     if (!seen.has(name)) { seen.add(name); await layout(name); if (shots) await shot(`${shots}-${name.replaceAll(' ', '-')}`); }
-    if (view === 'intro') await click('Next');
+    if (view === 'card') { await click('Show the answer'); if (shots && n === 0) await shot(`${shots}-turned`); await layout('turned card'); await click(wrong(n) ? 'Forgot' : session?.step === 'cards' ? 'Knew it' : 'Good'); } else if (view === 'intro') await click('Next');
     else if (view === 'write') await click('Skip');
     else if (view === 'match') {
       await evaluate(`(async () => {
@@ -64,11 +64,11 @@ export async function play({ upTo = 400, wrong = () => false, kind, shots } = {}
         await evaluate(`(async () => { for (const part of ${JSON.stringify(q.join ? q.answer.split(' ') : [...q.answer])}) { [...document.querySelectorAll('.vs-tiles:not(.vs-tray) button')].find((b) => b.innerText === part).click(); await new Promise((r) => setTimeout(r, 15)); } })()`);
         await click('Check');
       } else await click(view === 'tiles' ? 'Show me' : 'I don’t know');
-      await waitFor("!!document.querySelector('.vs-verdict')", 'a verdict');
-      if (!isWrong && !(await text('.vs-verdict')).startsWith('Right')) check(false, `the right answer was refused: ${JSON.stringify(q).slice(0, 300)}`);
-      await click('Continue');
+      if (session?.step !== 'exam') await waitFor("!!document.querySelector('.vs-verdict')", 'a verdict');
+      if (session?.step !== 'exam' && !isWrong && !(await text('.vs-verdict')).startsWith('Right')) check(false, `the right answer was refused: ${JSON.stringify(q).slice(0, 300)}`);
+      if (session?.step !== 'exam') await click('Continue');
     }
-    await waitFor(`!document.querySelector('.vs-play') || document.querySelector('.vs-play .vs-row .vs-muted').innerText !== ${JSON.stringify(before)}`, `the step after ${before}`);
+    await waitFor(`!document.querySelector('.vs-play .vs-bar') || [...document.querySelectorAll('.vs-steps .is-on, .vs-play .vs-row .vs-muted, .vs-question')].map((e) => e.innerText).join(' ') !== ${JSON.stringify(before)}`, `the step after ${before}`);
   }
   return seen;
 }
