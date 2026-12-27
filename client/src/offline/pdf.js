@@ -50,7 +50,8 @@ export function parseFont(bytes) {
 }
 
 const hex = (n) => n.toString(16).padStart(4, '0').toUpperCase();
-const clean = (text) => (text ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
+/** The fonts have no arrows, and would print a question mark. */
+export const clean = (text) => (text ?? '').normalize('NFC').replaceAll('→', '>').replaceAll('←', '<').replace(/\s+/g, ' ').trim();
 
 async function deflate(bytes) {
   if (typeof CompressionStream === 'undefined') return null;

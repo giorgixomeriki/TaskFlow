@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { sectionsOf, toCsv } from './exports.js';
-import SHEETS from '../components/grammar/sheets.js';
-import makePdf, { makeSheetPdf, parseFont } from './pdf.js';
+import SHEETS, { topicSheet } from '../components/grammar/sheets.js';
+import { plainText } from '../components/grammar/grammar.js';
+import makePdf, { clean, makeSheetPdf, parseFont } from './pdf.js';
 
 const item = (id, displayWord, georgian, definition) => ({ id, displayWord, georgian, definition, partOfSpeech: 'Noun', level: 'B1' });
 const words = [item('1', 'reliable', 'საიმედო', 'Able to be trusted, "always"'), item('2', '=cmd', 'ბრძანება', 'x\ny')];
@@ -51,5 +52,18 @@ test('every sheet has an explanation in both languages and even tables', () => {
   for (const s of SHEETS) {
     assert.ok(/[ა-ჰ]/.test(s.titleKa) && /[ა-ჰ]/.test(s.aboutKa) && s.blocks.length > 1, s.key);
     for (const b of s.blocks) assert.ok((b.rows ? b.rows.length > 2 && b.rows.every((r) => r.length === b.rows[0].length && r.length <= 4) : b.lines?.length), `${s.key}: ${b.title}`);
+  }
+});
+
+const CONTENT = new URL('../../../personal-english-coach/backend/src/PersonalEnglishCoach.Application/Practice/Content/', import.meta.url);
+test('every grammar topic becomes a PDF with only letters the fonts have', { skip: !existsSync(CONTENT) && 'the API is not beside the client' }, async () => {
+  const read = (path) => JSON.parse(readFileSync(new URL(path, CONTENT), 'utf8'));
+  const [regular] = fonts.map(parseFont);
+  for (const file of readdirSync(new URL('Topics/', CONTENT))) {
+    const topic = read(`Topics/${file}`);
+    const sheet = topicSheet({ topic, lesson: topic.lesson, guide: read(`Guides/${file}`) }, plainText);
+    assert.deepEqual([...new Set(clean(JSON.stringify(sheet)))].filter((c) => !regular.has(c)), [], file);
+    assert.doesNotMatch(JSON.stringify(sheet), /undefined|\{[savotck]:/, file);
+    assert.ok(Buffer.from(await makeSheetPdf({ sheet, fonts })).toString('latin1').startsWith('%PDF-1.7'), file);
   }
 });
