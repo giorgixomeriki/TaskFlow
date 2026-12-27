@@ -20,6 +20,12 @@ const PATHS = {
   edit: 'M4 20l1-4L16.5 4.5l3 3L8 19l-4 1Z',
   up: 'm6 15 6-6 6 6',
   down: 'm6 9 6 6 6-6',
+  heart: 'M12 20S4 15 4 9.2A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 8 2.2C20 15 12 20 12 20Z',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-13.5V12l3 2',
+  pause: 'M8 5v14M16 5v14',
+  replay: 'M4 5v5h5M4.5 10A8 8 0 1 1 4 13.5',
+  headphones: 'M4 18v-5a8 8 0 0 1 16 0v5M4 14.5h3.5V20H4v-5.5Zm12.5 0H20V20h-3.5v-5.5Z',
+  external: 'M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9',
 };
 
 export default function Icon({ name, filled }) {

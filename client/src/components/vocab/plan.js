@@ -50,9 +50,9 @@ export function planChanges(words, date, perDay, planned = {}) {
   return changes;
 }
 
-/** 0 to 4, for the colour of a day in the month: words studied, and on past days reviews answered beside the plan. */
-export function activityOf({ date, studied, reviews }, today) {
-  const n = studied + (date < today ? reviews : 0);
+/** 0 to 4, for the colour of a day: words studied, minutes of listening, and on past days reviews answered beside the plan. */
+export function activityOf({ date, studied, reviews, minutes = 0 }, today) {
+  const n = studied + minutes + (date < today ? reviews : 0);
   return [1, 5, 10, 20].filter((from) => n >= from).length;
 }
 
@@ -65,6 +65,7 @@ export function yearSummary(days, today) {
   return {
     studied: past.reduce((n, d) => n + d.studied, 0),
     reviews: past.reduce((n, d) => n + (d.date < today ? d.reviews : 0), 0),
+    minutes: past.reduce((n, d) => n + (d.minutes ?? 0), 0),
     active: past.filter((d) => activityOf(d, today)).length,
     longest,
     current: run,

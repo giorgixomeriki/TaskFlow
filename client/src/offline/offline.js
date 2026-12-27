@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { getOfflineDay, sendOfflineRecords } from '../services/vocabularyStudioService';
+import { applyToCopy } from '../components/listening/listening';
 import { applyAnswers } from '../components/grammar/offlineRun';
 import { getOfflineTopic, sendGrammarAnswers } from '../services/englishGrammarService';
+import { getListeningLesson, getListeningStudio, sendListeningRecords } from '../services/englishListeningService';
 import { createOffline } from './createOffline';
 import db, { createDb } from './db';
 
@@ -21,6 +23,7 @@ export function setAccount(user) {
   try { if (account) localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); else localStorage.removeItem(ACCOUNT_KEY); } catch { /* kept until the page closes */ }
   offline.open(account?.id ?? null);
   grammarOffline.open(account?.id ?? null);
+  listeningOffline.open(account?.id ?? null);
 }
 
 /** The service worker keeps the app's own files. It is ready when all of them are stored. */
@@ -42,8 +45,28 @@ offline.open(account?.id ?? null);
 export const grammarOffline = createOffline({ db: createDb('taskflow-grammar'), fetchDay: getOfflineTopic, send: sendGrammarAnswers, keepApp, alone: alone('offline-grammar-sync'), apply: applyAnswers });
 grammarOffline.open(account?.id ?? null);
 
+/**
+ * A listening lesson, with its recording if there is one. Only recordings in the public domain are kept
+ * (VOA Learning English); the others are read by the device's own voice, and videos always need a connection.
+ */
+async function fetchLesson(slug) {
+  const [{ lesson, words }, { items }] = await Promise.all([getListeningLesson(slug), getListeningStudio()]);
+  const item = items.find((i) => i.key === `l:${slug}`); // the learner's note and marks
+  if (!lesson.audio) return { lesson, words, item, audioBytes: 0 };
+  const kept = listeningOffline.getState().days.find((d) => d.date === slug && d.lesson.audio === lesson.audio)?.audio; // bringing the copy up to date needn't load it again
+  const response = kept ? null : await fetch(lesson.audio);
+  if (response && !response.ok) throw new Error('The recording could not be loaded');
+  const audio = kept ?? await response.arrayBuffer();
+  return { lesson, words, item, audio, audioBytes: audio.byteLength };
+}
+
+/** Listening: here `days` are lessons, and `date` is a lesson's slug. Everything done in the studio goes through its records, with or without a connection. */
+export const listeningOffline = createOffline({ db: createDb('taskflow-listening'), fetchDay: fetchLesson, send: sendListeningRecords, keepApp, alone: alone('offline-listening-sync'), apply: applyToCopy });
+listeningOffline.open(account?.id ?? null);
+
 export const useOffline = () => useSyncExternalStore(offline.subscribe, offline.getState);
 export const useGrammarOffline = () => useSyncExternalStore(grammarOffline.subscribe, grammarOffline.getState);
+export const useListeningOffline = () => useSyncExternalStore(listeningOffline.subscribe, listeningOffline.getState);
 
 const watchConnection = (listener) => { window.addEventListener('online', listener); window.addEventListener('offline', listener); return () => { window.removeEventListener('online', listener); window.removeEventListener('offline', listener); }; };
 export const useIsOnline = () => useSyncExternalStore(watchConnection, () => navigator.onLine);

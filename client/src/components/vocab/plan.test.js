@@ -52,6 +52,13 @@ test('a year is 53 whole weeks that end with this one', () => {
 test('the year counts what was done, and today does not break a run', () => {
   const day = (date, studied, reviews = 0) => ({ date, planned: 9, studied, reviews });
   const days = [day('2026-12-20', 1), day('2026-12-21', 2), day('2026-12-22', 0, 3), day('2026-12-23', 0), day('2026-12-24', 4), day('2026-12-25', 5), day('2026-12-26', 0, 7), day('2026-12-27', 0, 8)];
-  assert.deepEqual(yearSummary(days, '2026-12-26'), { studied: 12, reviews: 3, active: 5, longest: 3, current: 2 });
+  assert.deepEqual(yearSummary(days, '2026-12-26'), { studied: 12, reviews: 3, minutes: 0, active: 5, longest: 3, current: 2 });
   assert.equal(yearSummary(days, '2026-12-24').current, 1);
+});
+
+test('minutes of listening count for the colour and the run of days', () => {
+  const day = (date, minutes) => ({ date, planned: 0, studied: 0, reviews: 0, minutes });
+  assert.equal(activityOf(day('2026-12-20', 12), '2026-12-26'), 3);
+  const { minutes, active, current } = yearSummary([day('2026-12-25', 6), day('2026-12-26', 3)], '2026-12-26');
+  assert.deepEqual([minutes, active, current], [9, 2, 2]);
 });

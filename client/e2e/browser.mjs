@@ -54,7 +54,7 @@ export async function openBrowser({ base, sizes, shots }) {
     }
     throw new Error(`Timed out waiting for: ${what}\nOn screen: ${(await evaluate('document.body.innerText')).slice(0, 600)}`);
   };
-  const button = (text) => `[...document.querySelectorAll('button')].find((b) => !b.disabled && (b.innerText.trim().startsWith(${JSON.stringify(text)}) || b.getAttribute('aria-label') === ${JSON.stringify(text)}))`;
+  const button = (text) => `[...document.querySelectorAll('button')].find((b) => !b.disabled && !b.closest('[inert]') && (b.innerText.trim().startsWith(${JSON.stringify(text)}) || b.getAttribute('aria-label') === ${JSON.stringify(text)}))`;
   const click = async (text) => { await waitFor(`!!${button(text)}`, `button “${text}”`); await evaluate(`${button(text)}.click()`); };
   const type = (selector, value) => evaluate(`(() => {
     const el = document.querySelector(${JSON.stringify(selector)});

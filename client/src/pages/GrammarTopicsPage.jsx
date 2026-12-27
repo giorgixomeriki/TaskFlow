@@ -9,6 +9,7 @@ import { useGrammar } from '../components/grammar/GrammarStudio';
 import PlanTopic from '../components/grammar/PlanTopic';
 import { topicSheet } from '../components/grammar/sheets';
 import TopicDownload from '../components/grammar/TopicDownload';
+import WatchListen from '../components/listening/WatchListen';
 import Icon, { IconButton } from '../components/vocab/Icon';
 import { StatusButtons, StatusSelect } from '../components/vocab/Status';
 import { plural } from '../components/vocab/words';
@@ -154,6 +155,7 @@ function Topic({ slug, onClose }) {
         {failed ? <LoadError message="The explanation could not be loaded." onRetry={load} /> : !data ? <LoadingSpinner /> : (
           <>
             <Explanation lesson={data.lesson} guide={data.guide} say={say} />
+            <WatchListen slug={slug} title={topic.title} level={studio.level.low ?? studio.profileLevel ?? topic.level} />
             {data.comparisons.length > 0 && <section><h2 className="vs-h2">Easy to confuse</h2><div className="vs-choices gs-gap">{data.comparisons.map((c) => <Link key={c.slug} to={`${HOME}/compare/${c.slug}`} className="vs-option"><b>{c.title}</b></Link>)}</div></section>}
             <Standing topic={topic} />
             {data.mistakes.length > 0 && (

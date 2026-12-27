@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import EnglishConnectGate from '../components/EnglishConnectGate';
 import ErrorBox from '../components/ErrorBox';
@@ -82,14 +82,18 @@ function Home() {
   const [starting, setStarting] = useState(false);
   const [replacing, setReplacing] = useState(null); // the start waiting for "yes, end the unfinished one"
 
+  const latest = useRef(null);
   const load = useCallback(async () => {
+    const ticket = {};
+    latest.current = ticket;
     setLoadError('');
     try {
       const data = await getLearnHome(minutes);
+      if (latest.current !== ticket) return; // a newer choice was made while this one was loading
       setHome(data);
       if (minutes === null) setGoal(data.suggestedMinutes);
     } catch (err) {
-      setLoadError(messageFrom(err, 'Your plan could not be loaded. The server may still be waking up.'));
+      if (latest.current === ticket) setLoadError(messageFrom(err, 'Your plan could not be loaded. The server may still be waking up.'));
     }
   }, [minutes]);
 

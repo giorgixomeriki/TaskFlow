@@ -19,7 +19,15 @@ const TOAST_MS = 5000;
 const UNDO_MS = 9000;
 const REFRESH_MS = 700;
 
-function Studio() {
+const isWords = (pathname) => !/\/vocabulary\/(planner|sort|practice|today|marathon|listen|explore|collections|progress)/.test(pathname);
+
+/**
+ * Everything the pages about words share: their changes, the plan, the voice and the notices.
+ * The Listening Studio uses it too, so a word saved there behaves the same.
+ *
+ * @param {{label: string, tabs: import('react').ReactNode, className?: string, isPreparing?: boolean}} props isPreparing: moves unfinished words on and fills the day, if the learner wants that
+ */
+export function StudioShell({ label, tabs, className = '', isPreparing, children }) {
   const [prefs] = usePrefs();
   const { pathname } = useLocation();
   const ref = useRef(null);
@@ -128,29 +136,23 @@ function Studio() {
   }, [notify, refresh, tell]);
   useEffect(() => offline.onSent(() => { tell({ isPlan: true }); refresh(); }), [tell, refresh]);
   const today = overview?.plan.date;
-  useEffect(() => { if (today) prepare(); }, [today, prepare]);
+  useEffect(() => { if (today && isPreparing) prepare(); }, [today, isPreparing, prepare]);
 
   const say = useCallback((text, rate) => speech.speak(text, { rate: rate ?? prefs.rate, accent: prefs.accent }), [speech.speak, prefs.rate, prefs.accent]);
   const value = useMemo(() => ({ overview, isOffline, refresh, notify, say, speech, change, undoLast, watchWords, changePlan, planFor, setPlanFor, prepare }), [overview, isOffline, refresh, notify, say, speech.speaking, change, undoLast, watchWords, changePlan, planFor, prepare]);
 
-  const inWords = !/\/vocabulary\/(planner|sort|practice|today|marathon|listen|explore|collections|progress)/.test(pathname);
+  const inWords = isWords(pathname);
   useEffect(() => { if (!inWords) setPlanFor(null); }, [inWords]);
   return (
     <StudioContext.Provider value={value}>
-      <div ref={ref} className={`vs${prefs.hideGeorgian ? ' hides-ka' : ''}`} data-theme={prefs.theme}>
+      <div ref={ref} className={`vs ${className}${prefs.hideGeorgian ? ' hides-ka' : ''}`} data-theme={prefs.theme}>
         <header className="vs-head">
-          <nav className="vs-tabs" aria-label="Vocabulary">
-            <NavLink to="/english/vocabulary" className={`vs-tab${inWords ? ' is-active' : ''}`}>Words</NavLink>
-            <NavLink to="/english/vocabulary/planner" className={({ isActive }) => `vs-tab${isActive ? ' is-active' : ''}`}>Planner</NavLink>
-            <NavLink to="/english/vocabulary/sort" className={({ isActive }) => `vs-tab${isActive ? ' is-active' : ''}`}>Quick sort</NavLink>
-            <NavLink to="/english/vocabulary/practice" className={`vs-tab${/\/vocabulary\/(practice|today|marathon)/.test(pathname) ? ' is-active' : ''}`}>Practice</NavLink>
-            <NavLink to="/english/vocabulary/explore" className={`vs-tab${/\/vocabulary\/(explore|listen)/.test(pathname) ? ' is-active' : ''}`}>Explore</NavLink>
-            <NavLink to="/english/vocabulary/collections" className={({ isActive }) => `vs-tab${isActive ? ' is-active' : ''}`}>Collections</NavLink>
-            <NavLink to="/english/vocabulary/progress" className={({ isActive }) => `vs-tab${isActive ? ' is-active' : ''}`}>Progress</NavLink>
+          <nav className="vs-tabs" aria-label={label}>
+            {tabs}
             <SaveState />
           </nav>
         </header>
-        <Outlet />
+        {children}
         {toast && (
           <div className="vs-toast" role="status">
             <span>{toast.message}</span>
@@ -162,6 +164,21 @@ function Studio() {
   );
 }
 
+function Tabs() {
+  const { pathname } = useLocation();
+  return (
+    <>
+      <NavLink to="/english/vocabulary" className={`vs-tab${isWords(pathname) ? ' is-active' : ''}`}>Words</NavLink>
+      <NavLink to="/english/vocabulary/planner" className={({ isActive }) => `vs-tab${isActive ? ' is-active' : ''}`}>Planner</NavLink>
+      <NavLink to="/english/vocabulary/sort" className={({ isActive }) => `vs-tab${isActive ? ' is-active' : ''}`}>Quick sort</NavLink>
+      <NavLink to="/english/vocabulary/practice" className={`vs-tab${/\/vocabulary\/(practice|today|marathon)/.test(pathname) ? ' is-active' : ''}`}>Practice</NavLink>
+      <NavLink to="/english/vocabulary/explore" className={`vs-tab${/\/vocabulary\/(explore|listen)/.test(pathname) ? ' is-active' : ''}`}>Explore</NavLink>
+      <NavLink to="/english/vocabulary/collections" className={({ isActive }) => `vs-tab${isActive ? ' is-active' : ''}`}>Collections</NavLink>
+      <NavLink to="/english/vocabulary/progress" className={({ isActive }) => `vs-tab${isActive ? ' is-active' : ''}`}>Progress</NavLink>
+    </>
+  );
+}
+
 export default function VocabularyStudio() {
-  return <EnglishConnectGate><Studio /></EnglishConnectGate>;
+  return <EnglishConnectGate><StudioShell label="Vocabulary" tabs={<Tabs />} isPreparing><Outlet /></StudioShell></EnglishConnectGate>;
 }

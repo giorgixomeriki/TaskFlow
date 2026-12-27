@@ -76,7 +76,7 @@ export default function OfflineGrammarPage({ isPlaying = false }) {
   const pack = days.find((d) => d.date === slug);
   const comparison = pack?.comparisons.find((c) => c.slug === params.get('compare'))?.slug;
   return (
-    <Shell isPlaying={isPlaying} back="/english/grammar">
+    <Shell isPlaying={isPlaying} back="/english/grammar" backLabel="Grammar">
       {!isLoaded ? <div className="vs-page"><LoadingSpinner /></div>
         : !pack || !getAccount() ? <Missing text="This topic isn’t on this device" />
         : isPlaying ? <Practice key={comparison ?? ''} pack={pack} comparison={comparison} /> : <Topic pack={pack} />}
@@ -93,4 +93,4 @@ function SheetBody() {
 }
 
 /** Cheat sheets are part of the app, so they are there as soon as the app is. */
-export const OfflineSheetPage = () => <Shell back="/english/grammar"><SheetBody /></Shell>;
+export const OfflineSheetPage = () => <Shell back="/english/grammar" backLabel="Grammar"><SheetBody /></Shell>;

@@ -18,8 +18,9 @@ import { useAuth } from '../context/AuthContext';
 import { useEnglishAuth } from '../context/EnglishAuthContext';
 import useSpeech, { englishVoices } from '../hooks/useSpeech';
 import { ExportButtons, downloadState } from '../offline/DayDownloads';
+import ListeningDownloads from '../offline/ListeningDownloads';
 import TopicDownloads from '../offline/TopicDownloads';
-import offline, { deviceToday, getAccount, install, sizeText, useGrammarOffline, useInstallOffer, useIsOnline, useOffline } from '../offline/offline';
+import offline, { deviceToday, getAccount, install, sizeText, useGrammarOffline, useInstallOffer, useIsOnline, useListeningOffline, useOffline } from '../offline/offline';
 import { getPlanRange } from '../services/vocabularyStudioService';
 import '../components/vocab/studio.css';
 
@@ -37,9 +38,11 @@ function SyncState() {
   const isOnline = useIsOnline();
   const words = useOffline();
   const grammar = useGrammarOffline();
-  const waiting = words.waiting + grammar.waiting;
-  const refused = words.refused + grammar.refused;
-  const sync = ['sending', 'failed'].find((s) => words.sync === s || grammar.sync === s) ?? 'idle';
+  const listened = useListeningOffline();
+  const all = [words, grammar, listened];
+  const waiting = all.reduce((n, o) => n + o.waiting, 0);
+  const refused = all.reduce((n, o) => n + o.refused, 0);
+  const sync = ['sending', 'failed'].find((s) => all.some((o) => o.sync === s)) ?? 'idle';
   const { isAuthenticated, isUnreachable } = useAuth();
   const { status } = useEnglishAuth();
   const isSignedOut = !isAuthenticated && !isUnreachable && !localStorage.getItem('taskflow_token');
@@ -60,7 +63,7 @@ function SyncState() {
 }
 
 /** What every page without a connection has around it. `back` is the same place with a connection. */
-export function Shell({ children, isPlaying, back = '/english/vocabulary/planner' }) {
+export function Shell({ children, isPlaying, back = '/english/vocabulary/planner', backLabel = 'Planner', className = '' }) {
   const [toast, setToast] = useState('');
   const [prefs] = usePrefs();
   const speech = useSpeech();
@@ -82,11 +85,11 @@ export function Shell({ children, isPlaying, back = '/english/vocabulary/planner
   const value = useMemo(() => ({ overview: null, refresh: nothing, notify: setToast, change: nothing, say, speech, sendAnswer, markStudied }), [say, speech.speaking, sendAnswer, markStudied]);
   return (
     <StudioContext.Provider value={value}>
-      <div className={`vs is-offline-app${prefs.hideGeorgian ? ' hides-ka' : ''}`} data-theme={prefs.theme}>
+      <div className={`vs is-offline-app ${className}${prefs.hideGeorgian ? ' hides-ka' : ''}`} data-theme={prefs.theme}>
         <header className="vs-offline-bar">
           <div className="vs-row">
             <strong className="vs-grow">Offline downloads</strong>
-            {isOnline && isAuthenticated && !isPlaying && <a href={back} className="vs-btn">{back.endsWith('planner') ? 'Planner' : 'Grammar'}</a>}
+            {isOnline && isAuthenticated && !isPlaying && <a href={back} className="vs-btn">{backLabel}</a>}
           </div>
           <SyncState />
         </header>
@@ -180,6 +183,7 @@ function Downloads() {
         </section>
         <MoreDays />
         <TopicDownloads />
+        <ListeningDownloads />
         <InstallCard />
       </div>
     </div>

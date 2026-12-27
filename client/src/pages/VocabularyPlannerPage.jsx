@@ -6,6 +6,7 @@ import Icon, { IconButton } from '../components/vocab/Icon';
 import { lessonKey, lessonOf, placeOf } from '../components/vocab/lesson';
 import { isFresh, missedWords, running } from '../components/vocab/learnStores';
 import { describeGrammar } from '../components/grammar/grammar';
+import PlannerListening, { describeListening, minutesHeard, useListeningPlan } from '../components/listening/PlannerListening';
 import PlannerGrammar, { WeeklyGrammarExam, useGrammarPlan } from '../components/grammar/PlannerGrammar';
 import PlanDialog from '../components/vocab/PlanDialog';
 import ReminderDialog from '../components/vocab/ReminderDialog';
@@ -50,12 +51,20 @@ function Settings({ settings, onSaved }) {
   const { notify, prepare, refresh } = useStudio();
   const menu = useMenu();
   const latest = useRef(settings);
+  const saving = useRef(Promise.resolve());
+  const waiting = useRef(0);
   const [shown, setShown] = useState(settings);
-  useEffect(() => { latest.current = settings; setShown(settings); }, [settings]);
-  const save = async (change) => {
+  useEffect(() => { if (waiting.current === 0) { latest.current = settings; setShown(settings); } }, [settings]); // an older answer must not undo a change that is still on its way
+  const save = (change) => {
     latest.current = { ...latest.current, ...change }; // two quick changes must not undo each other
     setShown(latest.current);
-    try { await savePlanSettings(latest.current); await prepare(); refresh(); onSaved(); } catch (err) { notify(messageOf(err, 'That wasn’t saved. Please try again.')); }
+    const wanted = latest.current;
+    waiting.current += 1;
+    saving.current = saving.current.then(async () => { // one after another, so the day is prepared for the last one
+      try { await savePlanSettings(wanted); await prepare(); } catch (err) { notify(messageOf(err, 'That wasn’t saved. Please try again.')); }
+      waiting.current -= 1;
+      if (waiting.current === 0) { refresh(); onSaved(); }
+    });
   };
   return (
     <>
@@ -214,6 +223,7 @@ function Day({ date, day, patch }) {
             </div>
           )}
           <PlannerGrammar date={date} today={today} />
+          <PlannerListening date={date} today={today} />
           {Object.entries(KINDS).map(([kind, title]) => {
             const list = words.filter((w) => w.kind === kind);
             return list.length > 0 && (
@@ -252,7 +262,7 @@ function Day({ date, day, patch }) {
   );
 }
 
-const describe = (d, grammar) => [d.planned > 0 && `${plural(d.planned, 'word')} planned, ${d.studied} studied`, d.reviews > 0 && plural(d.reviews, 'review'), d.exam && `exam ${d.exam.correct} of ${d.exam.questions}`, describeGrammar(grammar?.get(d.date))].filter(Boolean).join(', ') || 'Nothing planned';
+const describe = (d, grammar) => [d.planned > 0 && `${plural(d.planned, 'word')} planned, ${d.studied} studied`, d.reviews > 0 && plural(d.reviews, 'review'), d.exam && `exam ${d.exam.correct} of ${d.exam.questions}`, describeGrammar(grammar?.get(d.date)), describeListening(d.listening)].filter(Boolean).join(', ') || 'Nothing planned';
 
 function Week({ range, grammar, onOpen }) {
   const navigate = useNavigate();
@@ -292,7 +302,7 @@ function Week({ range, grammar, onOpen }) {
   );
 }
 
-const HeatKey = () => <div className="vs-row vs-muted vs-heat-key"><span>Studied: none</span>{[0, 1, 2, 3, 4].map((n) => <i key={n} className={`is-heat-${n}`} />)}<span>20 or more</span></div>;
+const HeatKey = () => <div className="vs-row vs-muted vs-heat-key"><span>Words, reviews and minutes of listening: none</span>{[0, 1, 2, 3, 4].map((n) => <i key={n} className={`is-heat-${n}`} />)}<span>20 or more</span></div>;
 
 function Month({ range, grammar, date, onOpen }) {
   const days = new Map(range.days.map((d) => [d.date, d]));
@@ -315,7 +325,7 @@ function Month({ range, grammar, date, onOpen }) {
         })}
       </div>
       <HeatKey />
-      <p className="vs-muted">The large number is how many words are planned, the bar how many of them are studied, and a small 9/12 is the exam. Gr marks a day with grammar. Open a day to see what is in it.</p>
+      <p className="vs-muted">The large number is how many words are planned, the bar how many of them are studied, and a small 9/12 is the exam. Gr marks a day with grammar. The colour also counts minutes of listening. Open a day to see what is in it.</p>
     </>
   );
 }
@@ -329,7 +339,7 @@ function Year({ range, grammar, date, onOpen }) {
   const [chosen, setChosen] = useState(date);
   const days = new Map(range.days.map((d) => [d.date, d]));
   const weeks = yearOf(date);
-  const { studied, reviews, active, longest, current } = yearSummary(range.days, today);
+  const { studied, reviews, minutes, active, longest, current } = yearSummary(range.days, today);
   useEffect(() => { scroller.current.scrollLeft = scroller.current.scrollWidth; }, []); // the newest weeks first
   const onKeyDown = (e) => {
     const next = ARROWS[e.key] && addDays(chosen, ARROWS[e.key]);
@@ -340,10 +350,10 @@ function Year({ range, grammar, date, onOpen }) {
   };
   return (
     <>
-      <p>{active ? <><strong>{plural(studied, 'word')} studied</strong>{reviews > 0 && ` and ${plural(reviews, 'review')} answered`} on {plural(active, 'day')}. Longest run: {plural(longest, 'day')}{current > 1 && `, now ${current}`}.</> : 'Nothing studied in this year yet.'}</p>
+      <p>{active ? <><strong>{plural(studied, 'word')} studied</strong>{reviews > 0 && `, ${plural(reviews, 'review')} answered`}{minutes > 0 && `, ${plural(minutes, 'minute')} of listening`} on {plural(active, 'day')}. Longest run: {plural(longest, 'day')}{current > 1 && `, now ${current}`}.</> : 'Nothing studied in this year yet.'}</p>
       <div className="vs-year" ref={scroller}>
         <div className="vs-year-months" aria-hidden="true">{weeks.map((w, i) => { const first = w.find((d) => d.endsWith('-01')); return first && i < 51 ? <span key={w[0]} style={{ gridColumn: `${i + 2} / span 3` }}>{shortMonth(first)}</span> : null; })}</div>
-        <div className="vs-year-days" role="group" aria-label="Words studied on each day. The arrow keys move between days." onKeyDown={onKeyDown}>
+        <div className="vs-year-days" role="group" aria-label="What was done on each day. The arrow keys move between days." onKeyDown={onKeyDown}>
           {['Mon', '', 'Wed', '', 'Fri', '', 'Sun'].map((d, i) => <span key={i} aria-hidden="true">{d}</span>)}
           {weeks.flat().map((d) => <button key={d} type="button" data-date={d} tabIndex={d === chosen ? 0 : -1} aria-pressed={d === chosen} title={`${shortDay(d)}: ${describe(days.get(d), grammar)}`} aria-label={`${longDay(d, true)}: ${describe(days.get(d), grammar)}`} className={`is-heat-${activityOf(days.get(d), today)}${d === today ? ' is-today' : ''}${d > today ? ' is-other' : ''}`} onClick={() => setChosen(d)} />)}
         </div>
@@ -363,11 +373,12 @@ function Overview({ view, date, onOpen }) {
   const [View, daysOf] = SHOWN[view];
   const days = daysOf(date);
   const { days: grammar } = useGrammarPlan(days[0], days.at(-1));
+  const { days: listening } = useListeningPlan(days[0], days.at(-1));
   const { data, failed, reload } = useFresh(`${days[0]} ${days.at(-1)}`, () => getPlanRange(days[0], days.at(-1)));
   return (
     <div className="vs-page">
       <div className="vs-stack">
-        {data ? <View key={days[0]} range={data} grammar={grammar} date={date} onOpen={onOpen} /> : failed ? <LoadError message={LOAD_ERROR} onRetry={reload} /> : <LoadingSpinner />}
+        {data ? <View key={days[0]} range={{ ...data, days: data.days.map((d) => ({ ...d, listening: listening.get(d.date), minutes: minutesHeard(listening.get(d.date)) })) }} grammar={grammar} date={date} onOpen={onOpen} /> : failed ? <LoadError message={LOAD_ERROR} onRetry={reload} /> : <LoadingSpinner />}
       </div>
     </div>
   );

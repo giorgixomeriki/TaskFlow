@@ -55,7 +55,15 @@ import GrammarProgressPage from './pages/GrammarProgressPage';
 import EarlierLessonPage, { OldGrammarAddress } from './pages/GrammarPage';
 import OfflineGrammarPage, { OfflineSheetPage } from './pages/OfflineGrammarPage';
 import ReadingPage             from './pages/ReadingPage';
-import ListeningPage           from './pages/ListeningPage';
+import ListeningStudio, { OldListeningAddress } from './components/listening/ListeningStudio';
+import ListeningTodayPage      from './pages/ListeningTodayPage';
+import ListeningExplorePage    from './pages/ListeningExplorePage';
+import ListeningLevelsPage     from './pages/ListeningLevelsPage';
+import ListeningTopicsPage     from './pages/ListeningTopicsPage';
+import ListeningPracticePage   from './pages/ListeningPracticePage';
+import ListeningLibraryPage    from './pages/ListeningLibraryPage';
+import ListeningProgressPage   from './pages/ListeningProgressPage';
+import OfflineListeningPage    from './pages/OfflineListeningPage';
 import WritingPage             from './pages/WritingPage';
 import SpeakingPage            from './pages/SpeakingPage';
 import WeakAreasPage           from './pages/WeakAreasPage';
@@ -79,6 +87,7 @@ export default function App() {
         <Route path="/offline/:date?" element={<OfflinePage />} />
         <Route path="/offline/grammar/:slug" element={<OfflineGrammarPage />} />
         <Route path="/offline/grammar/:slug/practice" element={<OfflineGrammarPage isPlaying />} />
+        <Route path="/offline/listening/:slug" element={<OfflineListeningPage />} />
         <Route path="/offline/sheets/:key" element={<OfflineSheetPage />} />
       </Routes>
     );
@@ -148,8 +157,16 @@ export default function App() {
           </Route>
           <Route path="/english/reading"        element={<ReadingPage />} />
           <Route path="/english/reading/:slug"  element={<ReadingPage />} />
-          <Route path="/english/listening"      element={<ListeningPage />} />
-          <Route path="/english/listening/:slug" element={<ListeningPage />} />
+          <Route path="/english/listening" element={<ListeningStudio />}>
+            <Route index element={<ListeningTodayPage />} />
+            <Route path="explore" element={<ListeningExplorePage />} />
+            <Route path="levels" element={<ListeningLevelsPage />} />
+            <Route path="topics" element={<ListeningTopicsPage />} />
+            <Route path="practice" element={<ListeningPracticePage />} />
+            <Route path="library" element={<ListeningLibraryPage />} />
+            <Route path="progress" element={<ListeningProgressPage />} />
+            <Route path=":slug" element={<OldListeningAddress />} />
+          </Route>
           <Route path="/english/writing"        element={<WritingPage />} />
           <Route path="/english/writing/:slug"  element={<WritingPage />} />
           <Route path="/english/speaking"       element={<SpeakingPage />} />
