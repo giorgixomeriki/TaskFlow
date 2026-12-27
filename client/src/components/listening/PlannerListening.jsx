@@ -34,12 +34,12 @@ export default function PlannerListening({ date, today }) {
   };
   const minutes = Math.floor((day?.seconds ?? 0) / 60);
   return (
-    <section className="gs-planner vs-stack">
+    <section className="ls-planner vs-stack">
       <div className="vs-row vs-plan-head"><h2 className="vs-h2 vs-grow">Listening</h2><Link to={HOME} className="vs-btn is-plain">Listening Studio</Link></div>
       {day?.planned.length > 0 && (
         <ul className="vs-plan-list">
           {day.planned.map((p) => (
-            <li key={p.key} className="vs-plan-row gs-planned">
+            <li key={p.key} className="vs-plan-row ls-planned">
               <span className={`vs-done${p.isDone ? ' is-on' : ''}`}>{p.isDone && <Icon name="check" />}</span>
               <Link {...linkFrom(p.key, pathname)} className="vs-grow"><b lang="en">{p.title}</b><span className="vs-muted">{p.level}, {plural(p.minutes, 'minute')}</span></Link>
               {date === today && <Link {...linkFrom(p.key, pathname)} className={`vs-btn${p.isDone ? '' : ' is-primary'}`}>{p.isDone ? 'Listen again' : 'Start'}</Link>}

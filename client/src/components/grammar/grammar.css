@@ -103,10 +103,10 @@
 @media print { .gs .vs-head { display: none; } }
 
 /* In the planner and on the page of downloads */
-.gs-planner { gap: 10px; }
+.gs-planner, .ls-planner { gap: 10px; }
 .gs-planner .en-stack { align-items: flex-end; }
 .gs-play { padding: 0; }
 .gs-play > * { max-width: 760px; margin: 0 auto; }
-@container studio (max-width: 720px) { .gs-planned { flex-wrap: wrap; } .gs-planned > .vs-grow { flex: 1 1 70%; } }
+@container studio (max-width: 720px) { :is(.gs-planned, .ls-planned) { flex-wrap: wrap; } :is(.gs-planned, .ls-planned) > .vs-grow { flex: 1 1 70%; } }
 .vs-gram { font-style: normal; font-size: 0.72rem; font-weight: 600; color: var(--part-t); }
 .gs-start .vs-steps li + li::before { content: '→'; margin-right: 10px; }
