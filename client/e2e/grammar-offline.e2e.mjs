@@ -15,7 +15,7 @@ const { PORT, isUp, startServer, stopServer, files } = await buildAndServe();
 await startServer();
 process.env.PORT = PORT;
 const { GRAMMAR, playSession, summary } = await import('./grammar-play.mjs');
-const { browser, check, count, layout, page, part, run, says, sql, text } = await import('./studio.mjs');
+const { TOPICS, browser, check, count, layout, page, part, run, says, sql, text } = await import('./studio.mjs');
 const { evaluate, waitFor, click, open, resize, shot, send } = browser;
 
 const TOPIC = 'past-simple-vs-present-perfect';
@@ -67,7 +67,7 @@ await run(async () => {
     check(/[ა-ჰ]{4}/.test(pdf) && !/\{[savotck]:/.test(pdf), 'with its Georgian as text');
     if (process.env.SHOTS) execFileSync('cp', [join(files, `grammar-${TOPIC}.pdf`), process.env.SHOTS]);
     await open('/offline');
-    await waitFor("document.querySelectorAll('select[aria-label=\"A grammar topic\"] option').length === 38", 'the other topics');
+    await waitFor(`document.querySelectorAll('select[aria-label="A grammar topic"] option').length === ${TOPICS}`, 'the other topics');
     await layout('downloads');
     await shot('off-downloads');
   });

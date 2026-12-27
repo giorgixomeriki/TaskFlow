@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { byCategory, describeGrammar, filterTopics, opinionNote, parseMarks, plainText } from './grammar.js';
+import { byCategory, byLevel, describeGrammar, filterTopics, opinionNote, parseMarks, plainText } from './grammar.js';
 import { applyAnswers, runSource, startRun } from './offlineRun.js';
 
 const topic = (slug, over) => ({ slug, title: slug, titleKa: 'არტიკლები', level: 'A2', category: 'Articles', order: 1, difficulty: 1, keywords: [], self: 'NotAssessed', isReviewDue: false, progress: { status: 'NotStarted', recentCorrect: 0, recentTotal: 0 }, ...over });
@@ -27,6 +27,7 @@ test('filters combine, and an own status and a shown one both work', () => {
   assert.deepEqual(found({ status: 'Practising' }), [26]);
   assert.deepEqual(found({ review: '1', q: 'used' }), []);
   assert.deepEqual(byCategory(topics).map((c) => c.key), ['Tenses', 'Articles', 'Conditionals']);
+  assert.deepEqual(byLevel(topics).map((l) => l.name), ['A2 Elementary', 'B1 Intermediate', 'B2 Upper intermediate']);
 });
 
 test('colour marks are read, and can be taken out', () => {

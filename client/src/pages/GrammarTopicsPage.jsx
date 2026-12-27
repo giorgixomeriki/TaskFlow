@@ -4,7 +4,7 @@ import LoadError from '../components/LoadError';
 import LoadingSpinner from '../components/LoadingSpinner';
 import StartPractice from '../components/learn/StartPractice';
 import Explanation from '../components/grammar/Explanation';
-import { CATEGORIES, DIFFICULTIES, EVIDENCE, HOME, STATUSES, byCategory, filterTopics, opinionNote, plainText } from '../components/grammar/grammar';
+import { CATEGORIES, DIFFICULTIES, EVIDENCE, HOME, STATUSES, byCategory, byLevel, filterTopics, opinionNote, plainText } from '../components/grammar/grammar';
 import { useGrammar } from '../components/grammar/GrammarStudio';
 import PlanTopic from '../components/grammar/PlanTopic';
 import { topicSheet } from '../components/grammar/sheets';
@@ -40,6 +40,17 @@ const Filter = ({ label, value, options, onChange }) => (
   <select aria-label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value)}><option value="">{label}</option>{options.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select>
 );
 
+/** A hundred rows are too many to scroll through, so only the part that matters now starts open. */
+function Group({ name, topics, isOpen, children }) {
+  const practised = topics.filter((t) => t.progress.status !== 'NotStarted').length;
+  return (
+    <details className="gs-group" open={isOpen}>
+      <summary><h2 className="vs-h2">{name}</h2><span className="vs-muted">{plural(topics.length, 'topic')}{practised > 0 && `, ${practised} practised`}</span></summary>
+      <ul className="gs-topics">{children}</ul>
+    </details>
+  );
+}
+
 /** The path and the list are the same topics; the filters live in the address, so the back button keeps them. */
 function TopicList({ isCovered }) {
   const { studio } = useGrammar();
@@ -51,6 +62,8 @@ function TopicList({ isCovered }) {
   const { topics } = studio;
   const found = filterTopics(topics, filters);
   const titles = Object.fromEntries(topics.map((t) => [t.slug, t.title]));
+  // Decided once: marking a topic as known can move the next step to another level, and the open part must not close meanwhile.
+  const [here] = useState(() => topics.find((t) => t.slug === studio.next?.slug)?.level ?? topics[0].level);
   const isFiltered = ['q', 'level', 'category', 'status', 'difficulty', 'review'].some((k) => filters[k]);
   const row = (t, number) => <Row key={t.slug} topic={t} titles={titles} number={number} isNext={!isFiltered && t.slug === studio.next?.slug} search={params.toString()} />;
   useEffect(() => {
@@ -84,9 +97,9 @@ function TopicList({ isCovered }) {
         </div>
         <p className="vs-muted" role="status">{isFiltered ? `${plural(found.length, 'topic')} of ${topics.length}` : view === 'path' ? 'In the order they build on each other. You can open any of them at any time.' : plural(topics.length, 'topic')}</p>
         {found.length === 0 && <div className="vs-empty"><p>No topic fits. Try another word or fewer filters.</p></div>}
-        {view === 'path' || filters.q
+        {filters.q
           ? <ul className="gs-topics">{found.map((t) => row(t, true))}</ul>
-          : byCategory(found).map((c) => <section key={c.key}><h2 className="vs-h2">{c.name}</h2><ul className="gs-topics">{c.topics.map((t) => row(t))}</ul></section>)}
+          : <div key={params.toString()}>{(view === 'path' ? byLevel : byCategory)(found).map((g) => <Group key={g.key} name={g.name} topics={g.topics} isOpen={isFiltered || (view === 'path' && g.key === here)}>{g.topics.map((t) => row(t, view === 'path'))}</Group>)}</div>}
       </div>
     </div>
   );

@@ -5,7 +5,11 @@ export const CATEGORIES = {
   Quantifiers: 'Quantifiers', Prepositions: 'Prepositions', Modals: 'Modal verbs', AdjectivesAdverbs: 'Adjectives and adverbs', Comparatives: 'Comparison',
   Passive: 'Active and passive', Conditionals: 'Conditionals and wishes', ReportedSpeech: 'Reported speech', RelativeClauses: 'Relative clauses',
   GerundsInfinitives: '-ing and to', LinkingWords: 'Linking words', ComplexSentences: 'Complex sentences', Register: 'Advanced grammar and register',
+  Spoken: 'Natural spoken English', Professional: 'Professional English', QaIt: 'QA and IT communication', Interviews: 'Job interviews', GeorgianMistakes: 'Common mistakes of Georgian speakers',
 };
+/** Sections for a purpose rather than a piece of grammar. */
+export const PURPOSES = ['GeorgianMistakes', 'Spoken', 'Professional', 'QaIt', 'Interviews'];
+export const LEVELS = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper intermediate', C1: 'Advanced', C2: 'Near-native' };
 export const STATUSES = { NotAssessed: 'Not assessed', Unknown: 'Unknown', Familiar: 'Familiar', Learning: 'Learning', Difficult: 'Difficult', Known: 'Known' };
 /** What the answers show, never what the learner says. */
 export const EVIDENCE = { NotStarted: 'Not practised', NeedsWork: 'Needs work', Practising: 'Practising', Strong: 'Strong' };
@@ -36,6 +40,7 @@ export function filterTopics(topics, { q = '', level, category, status, difficul
 }
 
 /** Only categories with something in them, in the order of the curriculum. */
+export const byLevel = (topics) => Object.keys(LEVELS).map((key) => ({ key, name: `${key} ${LEVELS[key]}`, topics: topics.filter((t) => t.level === key) })).filter((l) => l.topics.length);
 export const byCategory = (topics) => Object.keys(CATEGORIES).map((key) => ({ key, name: CATEGORIES[key], topics: topics.filter((t) => t.category === key) })).filter((c) => c.topics.length);
 
 export const PARTS = { s: 'subject', a: 'helping verb', v: 'main verb', o: 'object', t: 'time', c: 'connecting word', k: 'key word' };

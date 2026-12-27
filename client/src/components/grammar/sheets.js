@@ -90,6 +90,60 @@ const SHEETS = [
     ],
   },
   {
+    key: 'joining', title: 'Joining ideas', titleKa: 'აზრების დაკავშირება', topics: ['linking-words', 'purpose', 'time-clauses', 'formal-linkers', 'if-alternatives'],
+    about: 'First look at what follows: a whole sentence, a noun, or a new sentence?', aboutKa: 'ჯერ ნახე, რა მოსდევს: მთელი წინადადება, არსებითი სახელი თუ ახალი წინადადება?',
+    blocks: [
+      { title: 'By meaning', ka: 'მნიშვნელობის მიხედვით', rows: [['Meaning', '+ sentence', '+ noun or -ing', 'New sentence'], ['contrast', 'although, whereas', 'despite, in spite of', 'However, …'], ['reason', 'because, as, since', 'because of, owing to', '–'], ['result', 'so', '–', 'Therefore, …'], ['adding', 'and', 'in addition to', 'Furthermore, …'], ['purpose', 'so that', 'for', '–']] },
+      { title: 'Time and condition', ka: 'დრო და პირობა', rows: [['Word', 'Example'], ['when, as soon as + present', 'I’ll call when I arrive.'], ['by the time', 'By the time we came, he had left.'], ['until = all the time up to', 'Wait until I come back.'], ['by = not later than', 'Finish it by Friday.'], ['unless = if not', 'We’ll go unless it rains.'], ['in case = to be ready', 'Take water in case you get thirsty.'], ['otherwise = if not, then', 'Hurry, otherwise we’ll be late.']] },
+    ],
+  },
+  {
+    key: 'verb-patterns', title: 'to, -ing or nothing', titleKa: 'to, -ing თუ არაფერი', topics: ['gerund-infinitive', 'verb-object-verb', 'ing-to-meaning', 'reporting-verbs', 'preparatory-it'],
+    about: 'The first verb decides the form of the second one. Learn them as a pair.', aboutKa: 'მეორე ზმნის ფორმას პირველი ზმნა წყვეტს. ისწავლე წყვილებად.',
+    blocks: [
+      { title: 'Verb + verb', ka: 'ზმნა + ზმნა', rows: [['Pattern', 'Verbs', 'Example'], ['+ to do', 'want, hope, decide, offer, refuse, promise', 'She offered to help.'], ['+ doing', 'enjoy, avoid, finish, suggest, admit, deny', 'He admitted lying.'], ['+ person + to do', 'want, ask, tell, advise, remind, warn', 'I want you to stay.'], ['+ person + do', 'let, make', 'Let me see.'], ['preposition + doing', 'insist on, apologise for, good at', 'He insisted on paying.']] },
+      { title: 'Two meanings', ka: 'ორი მნიშვნელობა', rows: [['Verb', '+ doing', '+ to do'], ['remember', 'a memory', 'a task'], ['stop', 'it’s over', 'a pause for it'], ['try', 'an experiment', 'an effort'], ['go on', 'the same again', 'the next step']] },
+      { title: 'It …', ka: 'it-ით დაწყებული', rows: [['Beginning', 'Then'], ['It’s easy, hard, important', 'to do'], ['It’s worth, It’s no use', 'doing'], ['There’s no point in', 'doing'], ['It takes (me) an hour', 'to do'], ['It’s time (we)', 'to do (we did)']] },
+    ],
+  },
+  {
+    key: 'conversation', title: 'Natural conversation', titleKa: 'ბუნებრივი საუბარი', topics: ['spoken-reductions', 'spoken-fillers', 'tags-short-answers', 'ellipsis'],
+    about: 'For listening and for friends. In exams and at work write the full forms.', aboutKa: 'მოსასმენად და მეგობრებთან. გამოცდაზე და სამსახურში სრული ფორმები დაწერე.',
+    blocks: [
+      { title: 'You hear, you write', ka: 'გესმის და წერ', rows: [['You hear', 'You write'], ['gonna', 'going to'], ['wanna', 'want to'], ['gotta', 'have got to'], ['dunno', 'don’t know'], ['lemme', 'let me'], ['should’ve (“should of”)', 'should have']] },
+      { title: 'Short answers', ka: 'მოკლე პასუხები', rows: [['You want to say', 'Say'], ['მეც', 'So do I. / Me too.'], ['არც მე', 'Neither do I. / Me neither.'], ['ვფიქრობ, კი', 'I think so.'], ['იმედია, არა', 'I hope not.'], ['სიამოვნებით', 'I’d love to.']] },
+      { title: 'Keeping the talk going', ka: 'საუბრის გაგრძელება', rows: [['To', 'Say'], ['win time', 'Well, let me think …'], ['explain again', 'I mean, …'], ['change the topic', 'By the way, …'], ['go back', 'Anyway, …'], ['be vague', '… or something, … and stuff like that']] },
+    ],
+  },
+  {
+    key: 'work', title: 'English at work', titleKa: 'ინგლისური სამსახურში', topics: ['work-emails', 'work-updates', 'numbers-trends'],
+    about: 'The longer the request, the more polite it sounds.', aboutKa: 'რაც უფრო გრძელია თხოვნა, მით უფრო თავაზიანად ჟღერს.',
+    blocks: [
+      { title: 'Emails', ka: 'წერილები', rows: [['Moment', 'Sentence'], ['open', 'I’m writing to ask about …'], ['ask', 'Could you please send me …?'], ['attach', 'Please find attached …'], ['bad news', 'I’m afraid we won’t be able to …'], ['remind', 'I’m just following up on …'], ['close', 'I look forward to hearing from you.']] },
+      { title: 'Meetings', ka: 'შეხვედრები', rows: [['Moment', 'Sentence'], ['done', 'We’ve finished the first part.'], ['going on', 'We’re still waiting for …'], ['deadline', 'I’ll send it by Friday.'], ['disagree', 'I see your point, but …'], ['late', 'We’re slightly behind schedule.']] },
+      { title: 'Numbers', ka: 'რიცხვები', rows: [['Use', 'Example'], ['by = the difference', 'Sales rose by 10%.'], ['from … to', 'Sales rose from 50 to 55.'], ['a rise, a fall + in', 'a sharp fall in sales'], ['rise: no object', 'Prices rose.'], ['raise + object', 'They raised prices.']] },
+    ],
+  },
+  {
+    key: 'qa', title: 'QA and IT', titleKa: 'QA და IT', topics: ['bug-reports', 'standup-tenses', 'requirements-modals', 'cause-effect'],
+    about: 'Each part of a report has its own verb form.', aboutKa: 'ანგარიშის ყოველ ნაწილს თავისი ზმნის ფორმა აქვს.',
+    blocks: [
+      { title: 'A bug report', ka: 'შეცდომის აღწერა', rows: [['Part', 'Form', 'Example'], ['Steps', 'imperative', 'Open the form. Click “Save”.'], ['Expected', 'should', 'The form should close.'], ['Actual', 'Present Simple', 'The form stays open.'], ['When', 'when, if + present', 'It happens when I scroll.']] },
+      { title: 'A stand-up', ka: 'დილის შეხვედრა', rows: [['Part', 'Sentence'], ['yesterday', 'I fixed two bugs.'], ['today', 'I’m going to test the search.'], ['still', 'I’m still working on the report.'], ['blocker', 'I’m blocked by a missing password.']] },
+      { title: 'Requirements', ka: 'მოთხოვნები', rows: [['Word', 'Meaning', 'ქართულად'], ['must, shall', 'required', 'აუცილებელია'], ['must not', 'forbidden', 'აკრძალულია'], ['should', 'recommended', 'სასურველია'], ['may', 'optional', 'შესაძლებელია'], ['doesn’t have to', 'not necessary', 'საჭირო არ არის']] },
+      { title: 'Cause and effect', ka: 'მიზეზი და შედეგი', rows: [['Cause first', 'Result first'], ['X caused Y.', 'Y was caused by X.'], ['X led to Y.', 'Y was due to X.'], ['X resulted in Y.', 'Y resulted from X.']] },
+    ],
+  },
+  {
+    key: 'interview', title: 'Job interview', titleKa: 'გასაუბრება', topics: ['interview-experience', 'star-answers', 'interview-hypothetical'],
+    about: 'Still true: perfect. Finished: past. Imagined: would.', aboutKa: 'დღემდე გრძელდება: perfect. დასრულდა: past. წარმოსახვითია: would.',
+    blocks: [
+      { title: 'About you', ka: 'შენ შესახებ', rows: [['You talk about', 'Sentence'], ['your job now', 'I’m a tester at a travel company.'], ['since when', 'I’ve been working there for three years.'], ['a finished job', 'Before that I worked for a bank.'], ['your duties', 'I’m responsible for testing …'], ['your skills', 'I have experience in working with …'], ['the future', 'I’d like to learn more about …']] },
+      { title: 'A success story', ka: 'წარმატების ისტორია', rows: [['Part', 'Form', 'Start'], ['Situation', 'was doing, had done', 'We were preparing …'], ['Task', 'had to', 'I had to …'], ['Action', 'Past Simple, I', 'First I called …'], ['Result', 'Past, then perfect', 'As a result, … Since then I’ve …']] },
+      { title: 'What would you do if …?', ka: 'რას იზამდით, რომ …?', rows: [['Step', 'Sentence'], ['the case', 'If a client were angry, …'], ['first', '… I’d listen first.'], ['then', 'Then I’d offer a solution.'], ['if not', 'If that didn’t help, I’d ask my manager.']] },
+    ],
+  },
+  {
     key: 'irregular-verbs', title: 'Irregular verbs', titleKa: 'არაწესიერი ზმნები', topics: ['past-simple', 'past-simple-vs-present-perfect'],
     about: `The ${IRREGULAR.length} you need most, grouped by pattern.`, aboutKa: `${IRREGULAR.length} ყველაზე საჭირო ზმნა, დაჯგუფებული ფორმების მიხედვით.`,
     blocks: [
@@ -99,7 +153,7 @@ const SHEETS = [
     ],
   },
   {
-    key: 'common-mistakes', title: 'Common mistakes', titleKa: 'ხშირი შეცდომები', topics: [],
+    key: 'common-mistakes', title: 'Common mistakes', titleKa: 'ხშირი შეცდომები', topics: ['georgian-articles-subjects', 'georgian-prepositions', 'georgian-tenses-order'],
     about: 'Mistakes that Georgian speakers often make, because Georgian says it differently.', aboutKa: 'შეცდომები, რომლებსაც ქართულად მოლაპარაკეები ხშირად უშვებენ, რადგან ქართულში სხვანაირად ითქმის.',
     blocks: [
       { title: 'Verbs', ka: 'ზმნები', rows: [['Wrong', 'Right'], ['I know him since school.', 'I’ve known him since school.'], ['I am working here for two years.', 'I’ve been working here for two years.'], ['She work here.', 'She works here.'], ['I didn’t went.', 'I didn’t go.'], ['When I will come, I’ll call.', 'When I come, I’ll call.'], ['I want that you help.', 'I want you to help.']] },

@@ -62,6 +62,13 @@
 
 /* Topics */
 .gs-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gs-filters select { max-width: 190px; }
+.gs-group { border-bottom: 1px solid var(--border); }
+.gs-group > summary { min-height: 52px; display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.gs-group > summary::-webkit-details-marker { display: none; }
+.gs-group > summary::before { content: ''; width: 8px; height: 8px; flex-shrink: 0; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform var(--transition); }
+.gs-group[open] > summary::before { transform: rotate(45deg); }
+.gs-group > summary .vs-h2 { flex: 1; min-width: 0; }
 .gs-topics { list-style: none; }
 .gs-topic { display: flex; align-items: center; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--border); }
 .gs-topic > a { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 14px; padding: 9px 0; min-height: 58px; }
@@ -76,6 +83,7 @@
 .gs-number.is-Strong { border-color: var(--vs-good); color: var(--vs-good); } .gs-number.is-Practising { border-color: var(--primary); } .gs-number.is-NeedsWork { border-color: var(--vs-warn); }
 .gs-number svg { width: 15px; height: 15px; }
 .gs-start { display: flex; flex-direction: column; gap: 14px; }
+.gs-level { width: fit-content; max-width: 100%; }
 .gs-start .en-stack { align-items: flex-start; }
 .gs-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--surface-hover); gap: 2px; }
 .gs-bar i.is-Strong { background: var(--vs-good); } .gs-bar i.is-Practising { background: var(--primary-light); } .gs-bar i.is-NeedsWork { background: var(--vs-warn); }
@@ -88,7 +96,7 @@
   .gs-topic > a > .vs-meta { grid-column: 1; grid-row: auto; }
   .gs-topic .vs-status { width: 44px; }
   .gs-label { font-size: 21px; }
-  .gs-filters select { flex: 1 1 40%; }
+  .gs-filters select { flex: 1 1 40%; min-width: 0; max-width: none; width: 40%; }
   .gs-actions .vs-btn.is-large { flex: 1 1 auto; }
   .gs-contrast { grid-template-columns: 1fr; gap: 2px; }
 }

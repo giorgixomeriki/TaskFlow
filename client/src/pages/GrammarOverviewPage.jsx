@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import StartPractice from '../components/learn/StartPractice';
-import { HOME, STATUSES } from '../components/grammar/grammar';
+import { CATEGORIES, HOME, LEVELS, PURPOSES, STATUSES } from '../components/grammar/grammar';
 import { useGrammar } from '../components/grammar/GrammarStudio';
 import { Minutes } from '../components/grammar/PlanTopic';
 import Icon from '../components/vocab/Icon';
 import { usePrefs } from '../components/vocab/usePrefs';
-import { plural } from '../components/vocab/words';
+import { messageOf, plural } from '../components/vocab/words';
 import { getGrammarPlan } from '../services/englishGrammarService';
+import { setLevel } from '../services/englishLearnService';
 
 const SHOWN = 5;
 
@@ -47,6 +48,24 @@ function Today({ studio }) {
   );
 }
 
+/** Only until the answers show a level, which then counts for more than what somebody says. */
+function MyLevel({ studio }) {
+  const { reload, notify } = useGrammar();
+  const [busy, setBusy] = useState(false);
+  const choose = async (level) => {
+    setBusy(true);
+    try { await setLevel(level); await reload(); } catch (err) { notify(messageOf(err, 'That wasn’t saved. Please try again.')); }
+    setBusy(false);
+  };
+  return (
+    <div className="vs-stack">
+      <h2 className="vs-h2">What is your level?</h2>
+      <p className="vs-muted">{studio.profileLevel ? 'Topics below it wait until last, unless your answers show a gap.' : 'Then you don’t have to start with topics you already know.'} Between two levels, choose the lower one.</p>
+      <div className="vs-segments gs-level" role="group" aria-label="My level">{Object.entries(LEVELS).map(([key, name]) => <button key={key} type="button" title={name} disabled={busy} className={studio.profileLevel === key ? 'is-on' : ''} aria-pressed={studio.profileLevel === key} onClick={() => choose(key)}>{key}</button>)}</div>
+    </div>
+  );
+}
+
 const why = (t) => (t.progress.hasSlipped ? 'The last check went badly' : t.openMistakes ? plural(t.openMistakes, 'open mistake') : 'Time to check whether it lasted');
 
 export function TopicBar({ topics }) {
@@ -66,8 +85,9 @@ export default function GrammarOverviewPage() {
     <div className="vs-page">
       <div className="vs-stack">
         <Today studio={studio} />
-        {isNew && (
+        {(isNew || studio.level.answers < 3) && (
           <section className="vs-card gs-start">
+            {studio.level.answers < 3 && <MyLevel studio={studio} />}
             <div><h2 className="vs-h2">Not sure where to start?</h2><p className="vs-muted">Fifteen questions from different topics, about ten minutes. Your answers decide what is recommended.</p></div>
             <StartPractice options={{ mode: 'Check', minutes: 15 }} label="Take the quick check" hasActive={!!activeSession} className="vs-btn" />
           </section>
@@ -88,6 +108,12 @@ export default function GrammarOverviewPage() {
         <section className="vs-stack">
           <div className="vs-row"><h2 className="vs-h2 vs-grow">Your {topics.length} topics</h2><Link to={`${HOME}/topics`} className="vs-btn">See the path</Link></div>
           <TopicBar topics={topics} />
+        </section>
+        <section>
+          <h2 className="vs-h2">For a purpose</h2>
+          <div className="vs-choices gs-gap">
+            {PURPOSES.map((key) => <Link key={key} to={`${HOME}/topics?category=${key}`} className="vs-option"><b>{CATEGORIES[key]}</b><small>{plural(topics.filter((t) => t.category === key).length, 'topic')}</small></Link>)}
+          </div>
         </section>
       </div>
     </div>

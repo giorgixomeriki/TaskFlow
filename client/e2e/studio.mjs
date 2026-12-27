@@ -7,11 +7,15 @@
  * and needs the whole word library, not only the demo's few packs.
  */
 import { execFileSync } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
 import { openBrowser } from './browser.mjs';
 
 const OFFSET = Number(process.env.DEMO_PORTS ?? 10);
 const BASE = `http://localhost:${process.env.PORT ?? 5183 + OFFSET}`;
 const DB = `english_coach_${process.env.DEMO_NAME ?? 'vocab'}`;
+const CONTENT = new URL('../../personal-english-coach/backend/src/PersonalEnglishCoach.Application/Practice/Content/', import.meta.url);
+export const TOPICS = readdirSync(new URL('Topics/', CONTENT)).length;
+export const COMPARISONS = readdirSync(new URL('Comparisons/', CONTENT)).reduce((n, file) => n + JSON.parse(readFileSync(new URL(`Comparisons/${file}`, CONTENT), 'utf8')).length, 0);
 export const SIZES = { desktop: [1440, 900, false], laptop: [1100, 760, false], phone: [375, 740, true] };
 export const HOME = '/english/vocabulary';
 export const sql = (query) => execFileSync('psql', ['-h', 'localhost', '-d', DB, '-Atc', query], { encoding: 'utf8' }).trim();

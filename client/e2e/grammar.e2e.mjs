@@ -5,7 +5,7 @@
  *   DEMO_NAME=grammar DEMO_PORTS=30 npm run e2e:grammar        (in client/)
  */
 import { GRAMMAR, onServer, playSession, summary } from './grammar-play.mjs';
-import { browser, check, count, layout, page, part, run, says, sql, text } from './studio.mjs';
+import { TOPICS, browser, check, count, layout, page, part, run, says, sql, text } from './studio.mjs';
 
 const { evaluate, waitFor, click, type, open, resize, shot, press } = browser;
 const PLANNER = '/english/vocabulary/planner';
@@ -20,7 +20,7 @@ await run(async () => {
   await part('Search, filters and coming back', async () => {
     await resize('desktop');
     await open(`${GRAMMAR}/topics`);
-    await waitFor("document.querySelectorAll('.gs-topic').length === 38");
+    await waitFor(`document.querySelectorAll('.gs-topic').length === ${TOPICS}`);
     await press('/');
     check(await evaluate(`document.activeElement === document.querySelector('${search}')`), 'the slash key goes to the search');
     await type(search, 'არტიკლ');
@@ -30,7 +30,7 @@ await run(async () => {
     await waitFor("document.querySelectorAll('.gs-topic').length < 5 && document.querySelector('.gs-topic a').pathname.endsWith('conditionals-second-third')", 'an example phrase finds the conditional');
     await click('Clear search');
     await choose('Any level', 'B1');
-    await waitFor("document.querySelectorAll('.gs-topic').length < 38");
+    await waitFor(`document.querySelectorAll('.gs-topic').length < ${TOPICS}`);
     const found = await rows();
     await evaluate("document.querySelector('.vs-page').scrollTop = 120");
     await evaluate("[...document.querySelectorAll('.gs-topic > a')].at(-1).click()");
@@ -39,19 +39,31 @@ await run(async () => {
     await waitFor("!document.querySelector('.gs-over')");
     check(await rows() === found && await evaluate("document.querySelector('.vs-page').scrollTop") === 120 && await evaluate("location.search") === '?level=B1', 'closing a topic keeps the filter and the place in the list');
     await click('Clear');
-    await waitFor("document.querySelectorAll('.gs-topic').length === 38");
+    await waitFor(`document.querySelectorAll('.gs-topic').length === ${TOPICS}`);
   });
 
   await part('An opinion is not mastery', async () => {
     
-    const label = await evaluate("document.querySelector('.gs-topic select').getAttribute('aria-label')");
+    const label = await evaluate("document.querySelector('.gs-group[open] .gs-topic select').getAttribute('aria-label')");
     await choose(label, 'Known');
     await waitFor(`!!document.querySelector('.vs-toast')`, 'a confirmation');
     for (let i = 0; i < 40 && count("grammar_topic_assessments") === 0; i += 1) await new Promise((r) => { setTimeout(r, 50); });
     check(count('grammar_topic_assessments') > 0, 'the own status is saved');
-    check((await text('.gs-topic')).includes('Not practised'), 'and the answers still say “not practised”');
+    check((await text('.gs-group[open] .gs-topic')).includes('Not practised'), 'and the answers still say “not practised”');
     await open(`${GRAMMAR}/progress`);
     await says('You marked it as known. A short check would show it.');
+  });
+
+  await part('A chosen level', async () => {
+    await open(GRAMMAR);
+    await says('What is your level?');
+    await click('B1');
+    await says('It fits your level');
+    await shot('level');
+    await follow('See the path');
+    await waitFor("document.querySelector('.gs-group[open] h2')?.innerText === 'B1 Intermediate'", 'the path opens at B1');
+    check(await evaluate("document.querySelectorAll('.gs-group[open]').length") === 1, 'the path opens at the chosen level, beginner topics stay closed');
+    sql("update user_profiles set current_estimated_level = 'Unassessed'"); // the other tests start without one
   });
 
   await part('One click for the day', async () => {

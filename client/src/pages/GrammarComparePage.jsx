@@ -4,7 +4,7 @@ import LoadError from '../components/LoadError';
 import LoadingSpinner from '../components/LoadingSpinner';
 import StartPractice from '../components/learn/StartPractice';
 import { ComparisonExplanation } from '../components/grammar/Explanation';
-import { HOME } from '../components/grammar/grammar';
+import { HOME, LEVELS } from '../components/grammar/grammar';
 import { useGrammar } from '../components/grammar/GrammarStudio';
 import { getGrammarComparisons } from '../services/englishGrammarService';
 
@@ -43,8 +43,8 @@ export default function GrammarComparePage() {
     <div className="vs-page is-wide" inert={comparison ? '' : undefined}>
       <div className="vs-stack">
         <div><h1 className="vs-title">Easy to confuse</h1><p className="vs-muted">Side by side, then mixed exercises where you have to decide.</p></div>
-        {['A1', 'A2', 'B1', 'B2', 'C1'].filter((level) => list.some((c) => c.level === level)).map((level) => (
-          <section key={level}><h2 className="vs-h2">{level}</h2>
+        {Object.keys(LEVELS).filter((level) => list.some((c) => c.level === level)).map((level) => (
+          <section key={level}><h2 className="vs-h2">{level} {LEVELS[level]}</h2>
             <div className="vs-choices gs-gap">{list.filter((c) => c.level === level).map((c) => <Link key={c.slug} to={`${LIST}/${c.slug}`} className="vs-option"><b>{c.title}</b><small lang="ka">{c.titleKa}</small></Link>)}</div>
           </section>
         ))}
