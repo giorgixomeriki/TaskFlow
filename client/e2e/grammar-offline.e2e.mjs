@@ -64,10 +64,10 @@ await run(async () => {
     await click('Save as PDF');
     await until(() => { try { return readdirSync(files).some((f) => f === `grammar-${TOPIC}.pdf`); } catch { return false; } }, 'the topic is saved as a PDF');
     const pdf = execFileSync('pdftotext', [join(files, `grammar-${TOPIC}.pdf`), '-'], { encoding: 'utf8' });
-    check(/[ა-ჰ]{4}/.test(pdf) && !/\{[savotc]:/.test(pdf), 'with its Georgian as text');
+    check(/[ა-ჰ]{4}/.test(pdf) && !/\{[savotck]:/.test(pdf), 'with its Georgian as text');
     if (process.env.SHOTS) execFileSync('cp', [join(files, `grammar-${TOPIC}.pdf`), process.env.SHOTS]);
     await open('/offline');
-    await waitFor("document.querySelectorAll('select[aria-label=\"A grammar topic\"] option').length === 26", 'the other topics');
+    await waitFor("document.querySelectorAll('select[aria-label=\"A grammar topic\"] option').length === 38", 'the other topics');
     await layout('downloads');
     await shot('off-downloads');
   });

@@ -22,7 +22,7 @@ export function relevance(topic, search) {
   const titles = [topic.title, topic.titleKa].map(simple);
   const all = [...titles, ...topic.keywords.map(simple), simple(CATEGORIES[topic.category]), topic.level.toLowerCase()];
   if (!wanted.split(' ').every((word) => all.some((text) => text.split(' ').some((t) => t.startsWith(word)) || (word.length > 3 && text.includes(word))))) return 0;
-  return titles.some((t) => t.startsWith(wanted)) ? 4 : all.includes(wanted) ? 3 : titles.some((t) => t.includes(wanted)) ? 2 : 1;
+  return titles.some((t) => t.startsWith(wanted)) ? 4 : all.includes(wanted) ? 3 : all.some((t) => t.includes(wanted)) ? 2 : 1;
 }
 
 /** @param {{q?: string, level?: string, category?: string, status?: string, difficulty?: string, review?: string}} filters */
@@ -38,13 +38,13 @@ export function filterTopics(topics, { q = '', level, category, status, difficul
 /** Only categories with something in them, in the order of the curriculum. */
 export const byCategory = (topics) => Object.keys(CATEGORIES).map((key) => ({ key, name: CATEGORIES[key], topics: topics.filter((t) => t.category === key) })).filter((c) => c.topics.length);
 
-export const PARTS = { s: 'subject', a: 'helping verb', v: 'main verb', o: 'object', t: 'time', c: 'connecting word' };
+export const PARTS = { s: 'subject', a: 'helping verb', v: 'main verb', o: 'object', t: 'time', c: 'connecting word', k: 'key word' };
 
 /** "{s:She} {v:works}" → parts with a role. Text between them has none. */
 export function parseMarks(text) {
   const parts = [];
   let at = 0;
-  for (const match of text.matchAll(/\{([savotc]):([^{}]+)\}/g)) {
+  for (const match of text.matchAll(/\{([savotck]):([^{}]+)\}/g)) {
     if (match.index > at) parts.push({ text: text.slice(at, match.index) });
     parts.push({ role: match[1], text: match[2] });
     at = match.index + match[0].length;

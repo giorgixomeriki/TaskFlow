@@ -15,13 +15,13 @@ await run(async () => {
   await part('Every page in every size', async () => {
     for (const size of Object.keys(SIZES)) {
       await resize(size);
-      for (const [path, words, name] of [['', 'Today’s grammar', 'overview'], ['/topics', 'In the order they build', 'topics'], ['/topics?view=categories', 'Tenses and aspect', 'categories'], ['/compare', 'Easy to confuse', 'compare'], ['/practice', 'My mistakes', 'practice'], ['/sheets', 'Irregular verbs', 'sheets'], ['/sheets/modals', 'What they say', 'sheet'], ['/progress', 'By category', 'progress']]) {
+      for (const [path, words, name] of [['', 'Today’s grammar', 'overview'], ['/topics', 'In the order they build', 'topics'], ['/topics?view=categories', 'Tenses and aspect', 'categories'], ['/compare', 'Easy to confuse', 'compare'], ['/practice', 'My mistakes', 'practice'], ['/sheets', 'Irregular verbs', 'sheets'], ['/sheets/modals', 'What they say', 'sheet'], ['/sheets/word-forms', 'Adjective to adverb', 'sheet-words'], ['/sheets/advanced', 'More formal', 'sheet-advanced'], ['/progress', 'By category', 'progress']]) {
         await open(GRAMMAR + path);
         await says(words);
         await layout(name);
         await shot(name);
       }
-      for (const slug of ['past-simple-vs-present-perfect', 'passive-voice', 'articles']) {
+      for (const slug of ['past-simple-vs-present-perfect', 'passive-voice', 'articles', 'pronouns', 'inversion']) {
         await open(`${GRAMMAR}/topics/${slug}`);
         await waitFor("!!document.querySelector('.gs-over .gs-visual')", 'the visuals');
         await layout(slug);
@@ -42,13 +42,13 @@ await run(async () => {
   await part('Every topic and comparison', async () => {
     await resize('phone');
     await open(`${GRAMMAR}/topics`);
-    await waitFor("document.querySelectorAll('.gs-topic').length === 26", '26 topics');
+    await waitFor("document.querySelectorAll('.gs-topic').length === 38", '38 topics');
     const slugs = JSON.parse(await evaluate("JSON.stringify([...document.querySelectorAll('.gs-topic > a')].map((a) => a.pathname))"));
     for (const path of slugs) {
       await evaluate(`[...document.querySelectorAll('.gs-topic > a')].find((a) => a.pathname === ${JSON.stringify(path)}).click()`);
       await waitFor(`location.pathname === ${JSON.stringify(path)} && !!document.querySelector('.gs-over .gs-forms')`, path);
       await layout(path);
-      const left = await evaluate("(document.querySelector('.gs-over').innerText.match(/\\{[savotc]:|undefined|\\[object/g) ?? []).join()");
+      const left = await evaluate("(document.querySelector('.gs-over').innerText.match(/\\{[savotck]:|undefined|\\[object/g) ?? []).join()");
       if (left) check(false, `${path} shows ${left}`);
       const cut = await evaluate("[...document.querySelectorAll('.gs-timeline text')].filter((t) => { const b = t.getBBox(); return b.x < 0 || b.x + b.width > 600; }).map((t) => t.textContent).join()");
       if (cut) check(false, `${path}: a timeline label is cut off: ${cut}`);
@@ -56,7 +56,7 @@ await run(async () => {
       await waitFor("!document.querySelector('.gs-over')");
     }
     await open(`${GRAMMAR}/compare`);
-    await waitFor("document.querySelectorAll('.vs-option').length === 19", '19 comparisons');
+    await waitFor("document.querySelectorAll('.vs-option').length === 25", '25 comparisons');
     for (const path of JSON.parse(await evaluate("JSON.stringify([...document.querySelectorAll('a.vs-option')].map((a) => a.pathname))"))) {
       await evaluate(`[...document.querySelectorAll('a.vs-option')].find((a) => a.pathname === ${JSON.stringify(path)}).click()`);
       await waitFor(`location.pathname === ${JSON.stringify(path)} && !!document.querySelector('.gs-over .gs-sides')`, path);
@@ -64,6 +64,6 @@ await run(async () => {
       await follow('All comparisons');
       await waitFor("!document.querySelector('.gs-over')");
     }
-    check(true, 'all 26 topics and 19 comparisons open');
+    check(true, 'all 38 topics and 25 comparisons open');
   });
 });

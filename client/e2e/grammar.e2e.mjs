@@ -20,17 +20,17 @@ await run(async () => {
   await part('Search, filters and coming back', async () => {
     await resize('desktop');
     await open(`${GRAMMAR}/topics`);
-    await waitFor("document.querySelectorAll('.gs-topic').length === 26");
+    await waitFor("document.querySelectorAll('.gs-topic').length === 38");
     await press('/');
     check(await evaluate(`document.activeElement === document.querySelector('${search}')`), 'the slash key goes to the search');
     await type(search, 'არტიკლ');
     await waitFor("document.querySelectorAll('.gs-topic').length < 5");
     check((await text('.gs-topic')).includes('Articles'), 'Georgian finds the articles');
     await type(search, 'if i were');
-    await waitFor("document.querySelectorAll('.gs-topic').length === 1 && document.querySelector('.gs-topic a').pathname.endsWith('conditionals-second-third')", 'an example phrase finds the conditional');
+    await waitFor("document.querySelectorAll('.gs-topic').length < 5 && document.querySelector('.gs-topic a').pathname.endsWith('conditionals-second-third')", 'an example phrase finds the conditional');
     await click('Clear search');
     await choose('Any level', 'B1');
-    await waitFor("document.querySelectorAll('.gs-topic').length < 26");
+    await waitFor("document.querySelectorAll('.gs-topic').length < 38");
     const found = await rows();
     await evaluate("document.querySelector('.vs-page').scrollTop = 120");
     await evaluate("[...document.querySelectorAll('.gs-topic > a')].at(-1).click()");
@@ -39,7 +39,7 @@ await run(async () => {
     await waitFor("!document.querySelector('.gs-over')");
     check(await rows() === found && await evaluate("document.querySelector('.vs-page').scrollTop") === 120 && await evaluate("location.search") === '?level=B1', 'closing a topic keeps the filter and the place in the list');
     await click('Clear');
-    await waitFor("document.querySelectorAll('.gs-topic').length === 26");
+    await waitFor("document.querySelectorAll('.gs-topic').length === 38");
   });
 
   await part('An opinion is not mastery', async () => {

@@ -27,7 +27,7 @@ const SHEETS = [
     ],
   },
   {
-    key: 'modals', title: 'Modal verbs', titleKa: 'მოდალური ზმნები', topics: ['modal-verbs', 'modals-of-deduction'],
+    key: 'modals', title: 'Modal verbs', titleKa: 'მოდალური ზმნები', topics: ['modal-verbs', 'modals-of-deduction', 'advanced-modals'],
     about: 'After a modal the verb has no to and no -s: she can swim. Only have to and ought to keep their to.', aboutKa: 'მოდალური ზმნის შემდეგ არც to იწერება და არც -s. გამონაკლისია have to და ought to.',
     blocks: [
       { title: 'What they say', ka: 'რას გამოხატავს', rows: [['Meaning', 'Modal', 'Example'], ['ability / შეძლება', 'can, could', 'I can drive.'], ['permission / ნებართვა', 'can, may', 'May I come in?'], ['polite request / თხოვნა', 'could, would', 'Could you help me?'], ['necessary / აუცილებელი', 'must, have to', 'I have to go.'], ['not necessary / საჭირო არ არის', 'don’t have to', 'You don’t have to wait.'], ['forbidden / აკრძალული', 'mustn’t, can’t', 'You mustn’t smoke here.'], ['advice / რჩევა', 'should', 'You should rest.'], ['possible / შესაძლებელი', 'may, might, could', 'It might rain.']] },
@@ -36,7 +36,7 @@ const SHEETS = [
     ],
   },
   {
-    key: 'conditionals', title: 'Conditionals and wishes', titleKa: 'პირობითი წინადადებები', topics: ['conditionals-zero-first', 'conditionals-second-third', 'wish'],
+    key: 'conditionals', title: 'Conditionals and wishes', titleKa: 'პირობითი წინადადებები', topics: ['conditionals-zero-first', 'conditionals-second-third', 'mixed-conditionals', 'wish'],
     about: 'The part with if has no will and no would.', aboutKa: 'if-იან ნაწილში will და would არ იწერება.',
     blocks: [
       { title: 'The types', ka: 'ტიპები', rows: [['Type', 'Condition', 'Result'], ['0: always true', 'If you heat ice,', 'it melts.'], ['1: possible', 'If it rains,', 'we’ll stay in.'], ['2: imaginary now', 'If I had time,', 'I’d help.'], ['3: too late', 'If I had known,', 'I would have come.'], ['mixed: past, result now', 'If I had slept,', 'I wouldn’t be tired.']] },
@@ -45,7 +45,7 @@ const SHEETS = [
     ],
   },
   {
-    key: 'passive', title: 'The passive', titleKa: 'ვნებითი გვარი', topics: ['passive-voice'],
+    key: 'passive', title: 'The passive', titleKa: 'ვნებითი გვარი', topics: ['passive-voice', 'have-something-done'],
     about: 'be + the third form. Only be changes with the tense.', aboutKa: 'be + ზმნის მესამე ფორმა. დროის მიხედვით მხოლოდ be იცვლება.',
     blocks: [
       { title: 'In every tense', ka: 'ყველა დროში', rows: [['Tense', 'Active', 'Passive'], ['Present Simple', 'They clean it.', 'It is cleaned.'], ['Present Continuous', 'They are cleaning it.', 'It is being cleaned.'], ['Past Simple', 'They cleaned it.', 'It was cleaned.'], ['Past Continuous', 'They were cleaning it.', 'It was being cleaned.'], ['Present Perfect', 'They have cleaned it.', 'It has been cleaned.'], ['Past Perfect', 'They had cleaned it.', 'It had been cleaned.'], ['will', 'They will clean it.', 'It will be cleaned.'], ['modal', 'They must clean it.', 'It must be cleaned.']] },
@@ -69,6 +69,24 @@ const SHEETS = [
       { title: 'Articles', ka: 'არტიკლები', rows: [['Article', 'When', 'Example'], ['a / an', 'one of many, new', 'I saw a dog.'], ['a / an', 'jobs', 'She’s a nurse.'], ['the', 'you both know which', 'The dog was hungry.'], ['the', 'only one, superlatives', 'the sun, the best'], ['nothing', 'things in general', 'Dogs like meat.'], ['nothing', 'most names and meals', 'Georgia, have lunch']] },
       { title: 'at, on, in', ka: 'დრო და ადგილი', rows: [['', 'Time', 'Place'], ['at', 'at six, at night', 'at the door, at work'], ['on', 'on Monday, on 5 May', 'on the table, on a page'], ['in', 'in June, in 2020, in the morning', 'in a box, in Tbilisi']] },
       { title: 'Verb or adjective + preposition', ka: 'მყარი წყვილები', rows: [['English', 'ქართულად'], ['depend on', 'დამოკიდებულია'], ['wait for', 'ლოდინი'], ['listen to', 'მოსმენა'], ['look for', 'ძებნა'], ['agree with', 'დათანხმება'], ['apologise for', 'მობოდიშება'], ['good at', 'კარგად გამოსდის'], ['afraid of', 'ეშინია'], ['interested in', 'დაინტერესებული'], ['responsible for', 'პასუხისმგებელი']] },
+    ],
+  },
+  {
+    key: 'word-forms', title: 'Pronouns, adjectives and adverbs', titleKa: 'ნაცვალსახელები, ზედსართავები და ზმნიზედები', topics: ['pronouns', 'adjectives-adverbs', 'comparatives'],
+    about: 'What is it like? Adjective. How is it done? Adverb. Whose is it? my with a noun, mine alone.', aboutKa: 'როგორია? — ზედსართავი. როგორ კეთდება? — ზმნიზედა. ვისია? — my არსებით სახელთან, mine მარტო.',
+    blocks: [
+      { title: 'Pronouns', ka: 'ნაცვალსახელები', rows: [['Before the verb', 'After it', '+ noun', 'Alone'], ['I', 'me', 'my', 'mine'], ['you', 'you', 'your', 'yours'], ['he', 'him', 'his', 'his'], ['she', 'her', 'her', 'hers'], ['it', 'it', 'its', '–'], ['we', 'us', 'our', 'ours'], ['they', 'them', 'their', 'theirs']] },
+      { title: 'Adjective to adverb', ka: 'ზედსართავიდან ზმნიზედამდე', rows: [['Adjective', 'Adverb', 'Example'], ['slow', 'slowly', 'Speak slowly.'], ['easy', 'easily', 'I found it easily.'], ['good', 'well', 'She cooks well.'], ['fast, hard, late', 'the same', 'He works hard.']] },
+      { title: 'Good to know', ka: 'გახსოვდეს', lines: ['be, look, feel, sound, smell, taste + adjective: It smells good.', 'hardly = almost not, lately = recently.', 'I’m bored (feeling). The film is boring (reason).', 'each other = ერთმანეთი, themselves = საკუთარი თავი.'] },
+    ],
+  },
+  {
+    key: 'advanced', title: 'Advanced structures', titleKa: 'რთული კონსტრუქციები', topics: ['emphasis', 'cleft-sentences', 'participle-clauses', 'inversion', 'formal-structures'],
+    about: 'They change the weight or the style of a sentence, not the facts. In conversation use them sparingly.', aboutKa: 'ეს კონსტრუქციები წინადადების ხაზგასმას ან სტილს ცვლის და არა ფაქტებს. საუბარში იშვიათად გამოიყენე.',
+    blocks: [
+      { title: 'Emphasis', ka: 'ხაზგასმა', rows: [['Neutral', 'Stronger'], ['I like it.', 'I do like it.'], ['a very nice day', 'such a nice day'], ['Ana called.', 'It was Ana who called.'], ['I need time.', 'What I need is time.'], ['I have never seen this.', 'Never have I seen this.']] },
+      { title: 'Shorter', ka: 'მოკლედ', rows: [['Full', 'Participle'], ['Because I felt ill, I left.', 'Feeling ill, I left.'], ['After I had eaten, I left.', 'Having eaten, I left.'], ['It was built in 1900, and …', 'Built in 1900, it …'], ['the man who is waiting', 'the man waiting']] },
+      { title: 'More formal', ka: 'უფრო ოფიციალურად', rows: [['Everyday', 'Formal'], ['People say he’s rich.', 'He is said to be rich.'], ['If you need help, …', 'Should you need help, …'], ['If I had known, …', 'Had I known, …'], ['Can you send it?', 'I would be grateful if you could send it.'], ['He should wait.', 'I recommend that he wait.']] },
     ],
   },
   {

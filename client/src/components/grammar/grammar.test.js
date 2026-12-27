@@ -107,3 +107,8 @@ test('the next practice starts with what is new or was missed', () => {
   assert.deepEqual(after.exercises.slice(0, 3).map((e) => e.seen), [1, 2, 0]);
   assert.equal(applyAnswers(pack, [{ key: 'other:1', isIndependent: true }]), pack);
 });
+
+test('a whole phrase counts for more than its words apart', () => {
+  const list = [topic('first', { order: 1, keywords: ['if i had', 'they were'] }), topic('second', { order: 2, keywords: ['advice', 'say if i were you'] })];
+  assert.deepEqual(filterTopics(list, { q: 'if i were' }).map((t) => t.order), [2, 1]);
+});

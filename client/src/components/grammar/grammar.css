@@ -1,6 +1,6 @@
 /* Grammar Studio. Builds on the Vocabulary Studio's styles; only what grammar needs besides them. */
-.vs { --part-s: #7dd3fc; --part-a: #fbbf24; --part-v: #f9a8d4; --part-o: #86efac; --part-t: #c4b5fd; --part-c: #fdba74; }
-.vs[data-theme="light"] { --part-s: #0369a1; --part-a: #92400e; --part-v: #be185d; --part-o: #15803d; --part-t: #6d28d9; --part-c: #c2410c; }
+.vs { --part-s: #7dd3fc; --part-a: #fbbf24; --part-v: #f9a8d4; --part-o: #86efac; --part-t: #c4b5fd; --part-c: #fdba74; --part-k: #5eead4; }
+.vs[data-theme="light"] { --part-s: #0369a1; --part-a: #92400e; --part-v: #be185d; --part-o: #15803d; --part-t: #6d28d9; --part-c: #c2410c; --part-k: #0f766e; }
 .gs .vs-page > .vs-stack, .is-offline-app .vs-page > .vs-stack { gap: 20px; }
 .gs-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* The open topic lies over the list, which therefore keeps its place, its search and its filters. */
@@ -8,7 +8,7 @@
 
 .gs-part { font-weight: 600; border-bottom: 2px solid; }
 .gs-part.is-s { color: var(--part-s); } .gs-part.is-a { color: var(--part-a); } .gs-part.is-v { color: var(--part-v); }
-.gs-part.is-o { color: var(--part-o); } .gs-part.is-t { color: var(--part-t); } .gs-part.is-c { color: var(--part-c); }
+.gs-part.is-o { color: var(--part-o); } .gs-part.is-t { color: var(--part-t); } .gs-part.is-c { color: var(--part-c); } .gs-part.is-k { color: var(--part-k); }
 .gs-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.82rem; }
 .gs-idea { gap: 8px; }
 .gs-idea hr { border: none; border-top: 1px solid var(--border); margin: 4px 0; }

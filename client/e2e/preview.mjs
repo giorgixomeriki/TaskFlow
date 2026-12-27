@@ -19,6 +19,7 @@ export async function buildAndServe() {
   let server = null;
   const isUp = () => fetch(`http://localhost:${PORT}/`).then(() => true, () => false);
   async function startServer() {
+    if (await isUp()) throw new Error(`Port ${PORT} is taken by another program, so this test can’t stop and start its own server there.`);
     server = spawn(process.execPath, [vite, 'preview', '--outDir', dist, '--port', PORT, '--strictPort'], { cwd: root, stdio: 'ignore', env: { ...process.env, ENGLISH_API_URL: `http://localhost:${5180 + OFFSET}`, TASKFLOW_API_URL: `http://localhost:${5101 + OFFSET}` } });
     for (let i = 0; i < 100 && !(await isUp()); i += 1) await sleep(100);
   }
